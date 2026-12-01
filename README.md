@@ -4,9 +4,11 @@ Feedback capture and page annotations for [Held Open](https://app.heldopen.com).
 Install one widget and enable capture, annotation, or both. The core is
 framework-independent; a React adapter and an embeddable script are included.
 
-Held Open is a hosted service at **https://app.heldopen.com**. Mailbox owners
-create capture sites there and configure their allowed origins. Annotation
-must also be enabled on the capture site.
+This widget is the client for a Held Open server; it does nothing on its own.
+By default it talks to the hosted service at **https://app.heldopen.com**,
+where mailbox owners create capture sites and configure their allowed origins.
+Annotation must also be enabled on the capture site. To use a self-hosted Held
+Open server instead, set `baseUrl` in `init()`.
 
 ## Install
 
@@ -151,7 +153,7 @@ pending calls, so logging out during loading cannot restore the old person.
 | Option                     | Purpose                                                                     | Default                                  |
 | -------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
 | `siteKey`                  | Public capture-site key                                                     | Required                                 |
-| `baseUrl`                  | Held Open origin; override for local development                            | `https://app.heldopen.com`               |
+| `baseUrl`                  | Held Open server origin; set for self-hosting or local development         | `https://app.heldopen.com`               |
 | `features`                 | Enabled modes: `capture`, `annotation`, or both                             | `['capture']`                            |
 | `initialMode`              | Initially selected mode; must be enabled                                    | Capture if enabled, otherwise annotation |
 | `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |

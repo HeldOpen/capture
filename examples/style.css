@@ -1,0 +1,143 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #202824;
+  background: #f4f6f2;
+  line-height: 1.5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 56px 24px 160px;
+}
+header {
+  max-width: 650px;
+  margin-bottom: 32px;
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin: 12px 0;
+}
+h2 {
+  margin: 8px 0 12px;
+}
+p {
+  margin: 8px 0 16px;
+}
+.eyebrow {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: #547160;
+}
+.controls,
+.card,
+.private {
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #dce3db;
+  border-radius: 16px;
+}
+.controls {
+  margin-bottom: 24px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+button,
+select,
+textarea {
+  font: inherit;
+}
+button,
+select {
+  border-radius: 8px;
+  border: 1px solid #b9c8bb;
+  padding: 10px 14px;
+  background: #fff;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  background: #edf3ec;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #487354;
+  outline-offset: 3px;
+}
+select {
+  max-width: 100%;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+#report {
+  background: #254f38;
+  color: white;
+  border-color: #254f38;
+}
+output {
+  display: inline-block;
+  padding: 4px 9px;
+  background: #edf3ec;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.muted {
+  color: #647267;
+  font-size: 0.9rem;
+  margin: 12px 0 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  padding: 12px;
+  border: 1px solid #b9c8bb;
+  border-radius: 8px;
+  resize: vertical;
+}
+.private {
+  margin-top: 24px;
+  background: #edf0eb;
+}
+.private p {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  main {
+    padding: 28px 16px 180px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .controls,
+  .card,
+  .private {
+    padding: 20px;
+  }
+}

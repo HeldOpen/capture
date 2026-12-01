@@ -1,0 +1,22 @@
+@import "./ui/base.css";
+.launcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: 0 4px 18px #0002;
+}
+button {
+  border: 0;
+  padding: 9px 10px;
+}
+button[aria-pressed="true"],
+button[data-role="launcher"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}

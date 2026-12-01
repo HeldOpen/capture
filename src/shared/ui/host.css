@@ -1,0 +1,8 @@
+:host {
+  all: initial;
+  font:
+    14px / 1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}

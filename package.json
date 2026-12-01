@@ -1,0 +1,71 @@
+{
+  "name": "@heldopen/capture",
+  "version": "0.0.0",
+  "description": "In-page feedback capture with session replay for Held Open.",
+  "license": "MIT",
+  "homepage": "https://github.com/HeldOpen/capture#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HeldOpen/capture.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HeldOpen/capture/issues"
+  },
+  "type": "module",
+  "packageManager": "pnpm@10.34.5",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/adapters/react/index.d.ts",
+      "import": "./dist/react.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite --config examples/vite.config.ts",
+    "build:example": "vite build --config examples/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit --emitDeclarationOnly false",
+    "test": "vitest run",
+    "build:lib": "vite build && tsc -p tsconfig.build.json",
+    "build:script": "vite build -c vite.script.config.ts && vite build -c vite.loader.config.ts",
+    "build": "pnpm build:lib && pnpm build:script",
+    "check:size": "node scripts/check-size.mjs",
+    "check:readability": "biome check .",
+    "check": "pnpm typecheck && pnpm check:readability && pnpm test"
+  },
+  "dependencies": {
+    "@rrweb/record": "^2.1.7",
+    "@rrweb/rrweb-plugin-console-record": "^2.1.7",
+    "modern-screenshot": "^4.7.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@rrweb/types": "^2.1.7",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^30.1.2",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "^4.1.11"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

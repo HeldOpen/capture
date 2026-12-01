@@ -1,0 +1,268 @@
+# Held Open Capture Widget
+
+Feedback capture and page annotations for [Held Open](https://app.heldopen.com).
+Install one widget and enable capture, annotation, or both. The core is
+framework-independent; a React adapter and an embeddable script are included.
+
+Held Open is a hosted service at **https://app.heldopen.com**. Mailbox owners
+create capture sites there and configure their allowed origins. Annotation
+must also be enabled on the capture site.
+
+## Install
+
+```sh
+pnpm add @heldopen/capture
+# or
+npm install @heldopen/capture
+```
+
+## JavaScript
+
+```ts
+import { init, identify, open, setContext, destroy } from '@heldopen/capture';
+
+init({
+  siteKey: 'hoc_YOUR_SITE_KEY',
+  features: ['capture', 'annotation'],
+  position: 'bottom-right',
+});
+identify({ email: 'ada@example.com', name: 'Ada' });
+setContext({ appVersion: '1.2.3' });
+
+// Optional: open from your own controls instead of the widget launcher.
+open('capture');
+open('annotation');
+
+// On logout, stop the widget and discard this person's data.
+destroy();
+```
+
+Initialization alone does not display the widget or start recording. Call
+`identify()` only for users your application permits to use it.
+`identify(null)` clears the current person's data while keeping configuration;
+`destroy()` clears both configuration and identity.
+
+Choose the features you need:
+
+```ts
+init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['capture'] });
+init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['annotation'] });
+init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['capture', 'annotation'] });
+```
+
+Annotation-only installations load no capture recorder and collect no replay,
+console log, or network diagnostics. With both features, one launcher selects
+the active mode. Switching preserves drafts and shows one feature at a time.
+Annotations never attach a session replay.
+
+## React
+
+```tsx
+import { WidgetProvider, useWidget } from '@heldopen/capture/react';
+
+function FeedbackButtons() {
+  const { open, status } = useWidget();
+  return (
+    <>
+      <button onClick={() => open('capture')}>Report a problem</button>
+      <button onClick={() => open('annotation')}>Annotate this page</button>
+      <span aria-live="polite">{status === 'submitting' ? 'Sending…' : ''}</span>
+    </>
+  );
+}
+
+export function App({ user }: { user: { email: string; name?: string } | null }) {
+  return (
+    <WidgetProvider
+      siteKey="hoc_YOUR_SITE_KEY"
+      features={['capture', 'annotation']}
+      user={user}
+      launcher={false}
+      context={{ appVersion: '1.2.3' }}
+    >
+      <FeedbackButtons />
+    </WidgetProvider>
+  );
+}
+```
+
+Pass `user={null}` to disable the widget. One provider owns the page-wide
+widget; it shuts down on unmount. `WidgetProvider` accepts the same options
+as `init()`, plus `user`, `context`, and `children`. `useWidget()` exposes
+`mode`, `status`, `open(mode?)`, and `close()`.
+
+## Script embed
+
+Use this optional queue stub when calling the API before the async script
+loads:
+
+```html
+<script>
+  (function (w) {
+    if (w.HeldOpenCapture) return;
+    var q = [];
+    var api = { q: q };
+    ['identify', 'setContext', 'open', 'close', 'destroy'].forEach(function (name) {
+      api[name] = function () {
+        q.push([name, arguments]);
+      };
+    });
+    w.HeldOpenCapture = api;
+  })(window);
+</script>
+<script
+  src="https://app.heldopen.com/capture.js"
+  data-site="hoc_YOUR_SITE_KEY"
+  data-features="capture,annotation"
+  data-position="bottom-right"
+  async
+></script>
+<script>
+  HeldOpenCapture.identify({ email: 'ada@example.com', name: 'Ada' });
+  HeldOpenCapture.setContext({ appVersion: '1.2.3' });
+</script>
+```
+
+The loader fetches feature code after identification. For annotation-only,
+use `data-features="annotation"`; for capture-only, omit `data-features` or
+set it to `capture`. Use `data-mode="annotation"` to start in annotation mode,
+and `data-launcher="false"` to use your own controls.
+
+Additional script options map to the same configuration as JavaScript:
+
+| Attribute                                          | JavaScript option          |
+| -------------------------------------------------- | -------------------------- |
+| `data-capture-close-on-submit="true"`              | `capture.closeOnSubmit`    |
+| `data-annotation-hotkey="Ctrl+Alt+K"` or `"false"` | `annotation.hotkey`        |
+| `data-annotation-keep-hash="true"`                 | `annotation.keepHashRoute` |
+| `data-annotation-warn-on-leave="false"`            | `annotation.warnOnLeave`   |
+
+After the loader runs, the global exposes `identify`, `setContext`, `open`,
+`close`, `destroy`, `getState`, and `subscribe`. Configuration comes from the
+script attributes. Before feature code loads, `getState()` returns a stable
+`{ mode: null, status: 'disabled' }` snapshot and subscriptions can already
+be registered and removed. The optional stub queues mutations only; reads
+and subscriptions become available when the loader runs. Mutation calls are
+replayed in order after loading. `destroy()` and `identify(null)` discard
+pending calls, so logging out during loading cannot restore the old person.
+
+## Configuration
+
+| Option                     | Purpose                                                                     | Default                                  |
+| -------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
+| `siteKey`                  | Public capture-site key                                                     | Required                                 |
+| `baseUrl`                  | Held Open origin; override for local development                            | `https://app.heldopen.com`               |
+| `features`                 | Enabled modes: `capture`, `annotation`, or both                             | `['capture']`                            |
+| `initialMode`              | Initially selected mode; must be enabled                                    | Capture if enabled, otherwise annotation |
+| `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |
+| `launcher`                 | Show the shared floating launcher                                           | `true`                                   |
+| `capture.closeOnSubmit`    | Close the report panel after validation, reporting its result through state | `false`                                  |
+| `annotation.hotkey`        | Toggle annotation mode; `false` disables it                                 | `Alt+Shift+A`                            |
+| `annotation.keepHashRoute` | Retain a hash-router route in pin URLs                                      | `false`                                  |
+| `annotation.warnOnLeave`   | Warn before leaving with unsent pins                                        | `true`                                   |
+
+An empty feature list is invalid. Neither a shortcut nor a URL parameter
+can enable a feature that was not configured.
+
+`open(mode?)` opens an enabled mode. `close()` closes the active UI while
+keeping the widget configured. `getState()` returns `{ mode, status }`;
+`subscribe(listener)` observes changes and returns an unsubscribe function.
+
+Status is `disabled`, `idle`, `recording`, or `submitting`. A capture with
+`closeOnSubmit` also exposes `sent` or `failed` briefly before returning to
+`idle`. `mode` is `null` while disabled and otherwise names the selected mode.
+
+## Privacy and trust
+
+Capture keeps a rolling replay in memory. Reports upload when the reporter
+sends them; loading widget assets still makes requests to Held Open.
+
+- Replay input values are masked. Screenshots blank text-like inputs,
+  textareas, selects, and editable text. Other controls can reveal state or
+  filenames.
+- Add `data-ho-block` to exclude a sensitive element and its descendants from
+  replay, screenshots, and annotation selection. Use `data-ho-mask` to mask
+  text while keeping layout.
+- Rich-text and `contenteditable` content is not covered by the replay's
+  native-input masking. Block its container explicitly. Mark portaled dialogs
+  and menus themselves, since they may render outside a blocked parent.
+- Network diagnostics omit request/response bodies and headers, query strings,
+  fragments, and URL credentials. Capture report page URLs are included in full.
+- Console output, user identity, and custom context can contain sensitive data;
+  DOM masking does not redact them.
+- Feature selection controls UI and loaded code. The site key is public, and
+  reporter identity is host-supplied rather than independently verified.
+  Origin checks do not authenticate reporters.
+
+JSX helpers are exported from both package entries:
+
+```tsx
+import { blockProps, maskProps } from '@heldopen/capture';
+
+<section {...blockProps}>Sensitive account details</section>
+<span {...maskProps}>Customer name</span>
+```
+
+For a content security policy, permit `https://app.heldopen.com` in
+`script-src` and `connect-src`. Widget styles are inserted into shadow roots;
+the host's style policy must allow them. Screenshot rendering can also need
+`data:` and `blob:` image sources, depending on the host page.
+
+## Development
+
+Use Node 22 or a compatible newer version and the pnpm version in
+`package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+pnpm build
+pnpm check:size
+```
+
+### Example playground
+
+```sh
+pnpm dev
+```
+
+Open **http://127.0.0.1:5173** to try the widget on a sample page. The controls
+switch between capture-only, annotation-only, and both modes. Changes to the
+widget source update through Vite.
+
+The default demo key displays the widget but cannot submit reports. To test
+sending, enable annotation on a Held Open capture site, allow
+`http://127.0.0.1:5173` in its origins, and start with its public site key:
+
+```sh
+VITE_CAPTURE_SITE_KEY=hoc_YOUR_SITE_KEY pnpm dev
+```
+
+The example uses `reviewer@example.com` as the reporter and submits to
+`https://app.heldopen.com`. `pnpm build:example` builds the standalone page
+into `dist-example/` without changing the library or hosted script outputs.
+
+`pnpm check` runs typechecking, the repository-wide formatting/readability check,
+and unit tests. Complexity warnings require a separate readability review;
+see [AGENTS.md](AGENTS.md) for the review criteria.
+
+- `src/core.ts` coordinates identity, lifecycle, and mode changes.
+- `src/options.ts` validates input and applies configuration defaults.
+- `src/types.ts` defines the public widget contract.
+- `src/capture/` owns reports, recording, and capture UI.
+- `src/annotation/` owns pins, reviews, and annotation UI.
+- `src/shared/` holds privacy utilities, transport, diagnostics, and shared UI.
+- `src/adapters/react/` connects the widget to React.
+
+Feature code depends on shared code; adapters depend on the public widget.
+Tests are colocated with the code they exercise. Styles are authored in CSS
+files and imported with `?inline` for injection into shadow roots.
+
+`pnpm build` produces the ESM library in `dist/` and the hosted script build
+in `dist-script/`. The latter contains `capture.js` and hashed JavaScript
+chunks under `assets/`; deploy both together. Styles stay inside JavaScript,
+and the core entry stays React-free and safe to import during SSR.
+
+## License
+
+[MIT](LICENSE).

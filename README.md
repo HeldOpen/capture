@@ -7,8 +7,9 @@ framework-independent; a React adapter and an embeddable script are included.
 This widget is the client for a Held Open server; it does nothing on its own.
 By default it talks to the hosted service at **https://app.heldopen.com**,
 where mailbox owners create capture sites and configure their allowed origins.
-Annotation must also be enabled on the capture site. To use a self-hosted Held
-Open server instead, set `baseUrl` in `init()`.
+Annotation must also be enabled on the capture site. Held Open is not
+available for self-hosting. Set `baseUrl` only if your account uses a vanity
+URL.
 
 ## Install
 
@@ -153,7 +154,7 @@ pending calls, so logging out during loading cannot restore the old person.
 | Option                     | Purpose                                                                     | Default                                  |
 | -------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
 | `siteKey`                  | Public capture-site key                                                     | Required                                 |
-| `baseUrl`                  | Held Open server origin; set for self-hosting or local development         | `https://app.heldopen.com`               |
+| `baseUrl`                  | Held Open origin; set only for a vanity URL (or local development)         | `https://app.heldopen.com`               |
 | `features`                 | Enabled modes: `capture`, `annotation`, or both                             | `['capture']`                            |
 | `initialMode`              | Initially selected mode; must be enabled                                    | Capture if enabled, otherwise annotation |
 | `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |

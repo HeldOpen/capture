@@ -1,0 +1,17 @@
+textarea {
+  all: initial;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+  pointer-events: auto;
+}

@@ -6,15 +6,16 @@
 
 /* Ring motion follows brand/MOTION.md: hover or focus widens the gap by 15deg
    (0.2s), release returns in 0.3s, press seals it in 0.15s. Dash values are in
-   degrees because the circle's pathLength is 360. */
+   degrees because the circle's pathLength is 360. The path starts at the gap's
+   left edge, so the dash pattern is "0, gap, arc, 0": the arc always ends at
+   that edge and only its right edge moves as --gap changes. */
 button[data-role="launcher"] {
-  --arc: 316.2;
   --gap: 43.8;
-  --shift: 0;
+  --arc: 316.2;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
   padding: 0;
   border-radius: 50%;
   border-color: var(--line);
@@ -22,8 +23,8 @@ button[data-role="launcher"] {
   box-shadow: var(--shadow);
 }
 button[data-role="launcher"] svg {
-  width: 34px;
-  height: 34px;
+  width: 60%;
+  height: 60%;
   overflow: visible;
 }
 .ring-start {
@@ -33,17 +34,13 @@ button[data-role="launcher"] svg {
   stop-color: var(--ring-end);
 }
 .ring-arc {
-  stroke-dasharray: var(--arc) var(--gap);
-  stroke-dashoffset: var(--shift);
-  transition:
-    stroke-dasharray var(--ring-out) var(--ring-out-ease),
-    stroke-dashoffset var(--ring-out) var(--ring-out-ease);
+  stroke-dasharray: 0 var(--gap) var(--arc) 0;
+  transition: stroke-dasharray var(--ring-out) var(--ring-out-ease);
 }
 @media (hover: hover), (any-hover: hover) {
   button[data-role="launcher"]:not([data-engaged]):hover:not(:disabled) {
-    --arc: 301.2;
     --gap: 58.8;
-    --shift: -7.5;
+    --arc: 301.2;
   }
   button[data-role="launcher"]:not([data-engaged]):hover:not(:disabled) .ring-arc {
     transition-duration: var(--ring-in);
@@ -51,9 +48,8 @@ button[data-role="launcher"] svg {
   }
 }
 button[data-role="launcher"]:not([data-engaged]):focus-visible:not(:disabled) {
-  --arc: 301.2;
   --gap: 58.8;
-  --shift: -7.5;
+  --arc: 301.2;
 }
 button[data-role="launcher"]:not([data-engaged]):focus-visible:not(:disabled) .ring-arc {
   transition-duration: var(--ring-in);
@@ -61,9 +57,8 @@ button[data-role="launcher"]:not([data-engaged]):focus-visible:not(:disabled) .r
 }
 button[data-role="launcher"]:active:not(:disabled),
 button[data-role="launcher"][data-engaged] {
-  --arc: 360;
   --gap: 0;
-  --shift: 0;
+  --arc: 360;
 }
 button[data-role="launcher"]:active:not(:disabled) .ring-arc,
 button[data-role="launcher"][data-engaged] .ring-arc {
@@ -77,13 +72,12 @@ button[data-role="launcher"][data-engaged] .ring-arc {
   button[data-role="launcher"]:hover,
   button[data-role="launcher"]:focus-visible,
   button[data-role="launcher"]:active:not(:disabled) {
-    --arc: 316.2;
     --gap: 43.8;
-    --shift: 0;
+    --arc: 316.2;
   }
   button[data-role="launcher"][data-engaged] {
-    --arc: 360;
     --gap: 0;
+    --arc: 360;
   }
 }
 
@@ -101,7 +95,11 @@ button[data-role="launcher"][data-engaged] .ring-arc {
   color: var(--fg);
   box-shadow: var(--shadow);
 }
-:host([data-position="bottom-right"]) .menu {
+.menu[data-side="below"] {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+:host([data-position="bottom-right"]:not([data-embedded])) .menu {
   left: auto;
   right: 0;
 }

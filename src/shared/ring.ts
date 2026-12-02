@@ -5,8 +5,11 @@ const VIEW_BOX = 66.686;
 const CENTRE = VIEW_BOX / 2;
 const RADIUS = 28.006622;
 const STROKE = 10.6692;
-/** The mark's gap begins here, measured clockwise from 3 o'clock. */
-const GAP_END_DEGREES = -47;
+/**
+ * The path starts here, at the gap's left edge (clockwise from 3 o'clock). The
+ * arc always ends at this angle, so animating the gap moves only its right edge.
+ */
+const GAP_LEFT_EDGE_DEGREES = -90.8;
 
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
   const node = document.createElementNS(SVG_NS, tag);
@@ -18,7 +21,7 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 
 /**
  * The Held Open ring as a real circle, so the gap can animate. `pathLength` is
- * 360 so a dash pattern reads in degrees: the CSS sets the arc and gap per
+ * 360 so a dash pattern reads in degrees: the CSS sets the gap per
  * state, and the gradient stops come from `--ring-start` / `--ring-end`.
  */
 export function createRing(): SVGSVGElement {
@@ -29,7 +32,17 @@ export function createRing(): SVGSVGElement {
   });
   ring.setAttribute('part', 'ring');
 
-  const gradient = svg('linearGradient', { id: 'ho-ring', x1: '0', y1: '0', x2: '1', y2: '1' });
+  // The circle is rotated, which rotates a gradient with it; turn the gradient back
+  // so it still runs top-left to bottom-right like the logo's.
+  const gradient = svg('linearGradient', {
+    id: 'ho-ring',
+    gradientUnits: 'userSpaceOnUse',
+    x1: '0',
+    y1: '0',
+    x2: String(VIEW_BOX),
+    y2: String(VIEW_BOX),
+    gradientTransform: `rotate(${-GAP_LEFT_EDGE_DEGREES} ${CENTRE} ${CENTRE})`,
+  });
   gradient.append(
     svg('stop', { offset: '0%', class: 'ring-start' }),
     svg('stop', { offset: '100%', class: 'ring-end' }),
@@ -46,7 +59,7 @@ export function createRing(): SVGSVGElement {
       fill: 'none',
       stroke: 'url(#ho-ring)',
       'stroke-width': String(STROKE),
-      transform: `rotate(${GAP_END_DEGREES} ${CENTRE} ${CENTRE})`,
+      transform: `rotate(${GAP_LEFT_EDGE_DEGREES} ${CENTRE} ${CENTRE})`,
     }),
   );
   return ring;

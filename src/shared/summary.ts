@@ -93,6 +93,10 @@ export class SummaryLog {
     return summary;
   }
 
+  counts(): { console: number; requests: number } {
+    return { console: this.consoleEntries.length, requests: this.requests.length };
+  }
+
   clear(): void {
     this.consoleEntries = [];
     this.requests = [];

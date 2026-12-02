@@ -56,6 +56,23 @@ beforeEach(async () => {
 });
 afterEach(() => core.destroy());
 
+describe('debug probe', () => {
+  it('reports buffer and summary stats once the recorder runs, and is silent with no probe', async () => {
+    const { setProbe } = await import('../debug-probe');
+    const events: unknown[] = [];
+    setProbe((event) => events.push(event));
+    core.init(options);
+    core.identify({ email: 'ada@example.com' });
+    await flush();
+    checkout(1, 'snap');
+    recorderHooks!.onConsole('error', 'boom', 2);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    setProbe(null);
+    expect(events).toContainEqual(expect.objectContaining({ topic: 'buffer', events: 2 }));
+    expect(events).toContainEqual({ topic: 'summary', console: 1, requests: 0 });
+  });
+});
+
 describe('lifecycle', () => {
   it('stays disabled until both init and identify have been called, in either order', async () => {
     core.identify({ email: 'ada@example.com' });

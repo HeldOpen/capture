@@ -134,6 +134,19 @@ export class SegmentBuffer<E> {
     return this.segments.length;
   }
 
+  /** Retained totals for inspection. `bytes` estimates the JSON size of the retained events. */
+  stats(): { segments: number; events: number; bytes: number } {
+    let events = 0;
+    let bytes = 0;
+    for (const segment of this.segments) {
+      events += segment.length;
+      for (const event of segment) {
+        bytes += JSON.stringify(event).length;
+      }
+    }
+    return { segments: this.segments.length, events, bytes };
+  }
+
   /**
    * Drops the oldest segment; false when only one is left. Test/inspection
    * helper: production code size-trims a copy via snapshotSegments().

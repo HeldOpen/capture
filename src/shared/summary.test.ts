@@ -10,6 +10,14 @@ const request = (status: number, failed: boolean) => ({
 });
 
 describe('SummaryLog', () => {
+  it('counts retained entries for inspection', () => {
+    const log = new SummaryLog();
+    log.addConsole('error', 'boom', 1);
+    log.addConsole('log', 'noise', 2);
+    log.addRequest(request(500, true), 3);
+    expect(log.counts()).toEqual({ console: 1, requests: 1 });
+  });
+
   it('keeps only warn and error console entries', () => {
     const log = new SummaryLog();
     log.addConsole('log', 'noise', 1);

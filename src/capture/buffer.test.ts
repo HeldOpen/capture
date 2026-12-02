@@ -9,6 +9,16 @@ const pushSegment = (buffer: SegmentBuffer<string>, name: string, eventCount: nu
 };
 
 describe('SegmentBuffer', () => {
+  it('reports retained totals for inspection', () => {
+    const buffer = new SegmentBuffer<string>();
+    pushSegment(buffer, 'a', 3);
+    pushSegment(buffer, 'b', 2);
+    const stats = buffer.stats();
+    expect(stats.segments).toBe(2);
+    expect(stats.events).toBe(5);
+    expect(stats.bytes).toBeGreaterThan(0);
+  });
+
   it('keeps only the last two segments', () => {
     const buffer = new SegmentBuffer<string>();
     pushSegment(buffer, 'a', 3);

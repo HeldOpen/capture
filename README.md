@@ -149,6 +149,36 @@ and subscriptions become available when the loader runs. Mutation calls are
 replayed in order after loading. `destroy()` and `identify(null)` discard
 pending calls, so logging out during loading cannot restore the old person.
 
+## Launcher and theming
+
+The launcher is the Held Open ring. At rest the ring is open. Hovering or
+focusing it widens the gap, pressing it closes the ring, and it stays closed
+while the widget is open. With one feature enabled a click opens that feature;
+with both, a click opens a small menu to choose. With `prefers-reduced-motion`
+the ring does not animate.
+
+The widget follows your visitor's light or dark preference. To restyle it, set
+custom properties on `:root` or any ancestor of the page:
+
+```css
+:root {
+  --ho-accent: #0a6c5a;          /* primary buttons, pins, selected states */
+  --ho-ring-start: #0a6c5a;      /* launcher ring gradient */
+  --ho-ring-end: #123;
+  --ho-ring-in: 0.2s;            /* widen on hover/focus */
+  --ho-ring-out: 0.3s;           /* release */
+  --ho-ring-press: 0.15s;        /* close on press */
+}
+```
+
+Also available: `--ho-bg`, `--ho-surface`, `--ho-fg`, `--ho-muted`, `--ho-line`,
+`--ho-accent-fg`, `--ho-focus`, `--ho-danger`, `--ho-success`, `--ho-radius`,
+`--ho-shadow`, `--ho-font`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
+`--ho-ring-press-ease`. For anything beyond that, style the exposed shadow parts,
+for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`,
+`menu`, `menu-item`, `panel`, `toolbar`. To use your own trigger instead, pass
+`launcher: false` and call `open()`.
+
 ## Configuration
 
 | Option                     | Purpose                                                                     | Default                                  |

@@ -1,0 +1,29 @@
+import type { WidgetMode } from '../../src/types';
+
+/** What the playground is currently asking the widget to be. */
+export type Settings = {
+  features: 'both' | WidgetMode;
+  backend: 'mock' | 'real';
+  realSiteKey: string;
+  identified: boolean;
+  contextJson: string;
+};
+
+export const MOCK_SITE_KEY = 'hoc_playground';
+
+export function featureList(features: Settings['features']): WidgetMode[] {
+  return features === 'both' ? ['capture', 'annotation'] : [features];
+}
+
+/** `null` when the text is not a JSON object of values the widget accepts as context. */
+export function parseContext(text: string): Record<string, string> | null {
+  try {
+    const value: unknown = JSON.parse(text || '{}');
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return null;
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, String(item)]));
+  } catch {
+    return null;
+  }
+}

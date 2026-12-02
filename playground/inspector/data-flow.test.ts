@@ -40,8 +40,8 @@ describe('classify', () => {
     expect(row(rows, 'Replay buffer')).toMatchObject({ where: 'local', size: '39.1 KB' });
   });
 
-  it('says there is no probe instead of showing zeros', () => {
-    expect(row(classify(base), 'Replay buffer')?.reason).toMatch(/no probe/i);
+  it('says nothing was reported yet instead of showing zeros', () => {
+    expect(row(classify(base), 'Replay buffer')?.reason).toMatch(/nothing reported yet/i);
   });
 
   it('lists each persisted storage key as local', () => {

@@ -1,52 +1,65 @@
 import { destroy, getState, identify, init, open, setContext, subscribe } from '../src/index';
-import type { WidgetMode, WidgetState } from '../src/types';
-import './style.css';
+import { type ProbeEvent, setProbe } from '../src/debug-probe';
+import { mountDashboard } from './dashboard/dashboard';
+import { type InspectorData, mountInspector } from './inspector/inspector';
+import { MOCK_SITE_KEY, type Settings, featureList, parseContext } from './inspector/settings';
+import './app.css';
 
-const featureSelect = document.querySelector<HTMLSelectElement>('#features')!;
-const reportButton = document.querySelector<HTMLButtonElement>('#report')!;
-const annotateButton = document.querySelector<HTMLButtonElement>('#annotate')!;
-const statusOutput = document.querySelector<HTMLOutputElement>('#status')!;
-const connectionMessage = document.querySelector<HTMLParagraphElement>('#connection')!;
-const taskButton = document.querySelector<HTMLButtonElement>('#counter')!;
-const siteKey = import.meta.env.VITE_CAPTURE_SITE_KEY?.trim() || 'hoc_example';
+const settings: Settings = {
+  features: 'both',
+  backend: 'mock',
+  realSiteKey: import.meta.env.VITE_CAPTURE_SITE_KEY?.trim() ?? '',
+  identified: true,
+  contextJson: '{"playground":"true"}',
+};
+const REAL_BASE_URL = 'https://app.heldopen.com';
 
-connectionMessage.textContent =
-  siteKey === 'hoc_example'
-    ? 'Demo site key. Set VITE_CAPTURE_SITE_KEY to your Held Open site key to test sending reports.'
-    : 'Connected to app.heldopen.com. Allow this page’s origin on your capture site to test sending.';
+const data: InspectorData = { widget: getState(), buffer: null, summary: null };
 
-function renderState(state: WidgetState): void {
-  statusOutput.textContent = `${state.mode ?? 'none'} · ${state.status}`;
-  featureSelect.disabled = state.status === 'submitting';
-}
+mountDashboard(document.getElementById('dashboard')!);
+const inspector = mountInspector(
+  document.getElementById('inspector')!,
+  settings,
+  { onSettings: (next) => configure(next), openWidget: (mode) => open(mode) },
+  data,
+);
 
-function configure(): void {
-  const enabledFeatures: WidgetMode[] =
-    featureSelect.value === 'both'
-      ? ['capture', 'annotation']
-      : [featureSelect.value as WidgetMode];
+function configure(next: Settings): void {
+  Object.assign(settings, next);
+  const real = settings.backend === 'real';
   destroy();
-  init({ siteKey, features: enabledFeatures, position: 'bottom-right' });
-  identify({ email: 'reviewer@example.com', name: 'Example reviewer' });
-  setContext({ example: 'vite-playground' });
-  reportButton.disabled = !enabledFeatures.includes('capture');
-  annotateButton.disabled = !enabledFeatures.includes('annotation');
+  if (real && !settings.realSiteKey) {
+    return; // nothing to send to yet; the controls stay usable
+  }
+  init({
+    siteKey: real ? settings.realSiteKey : MOCK_SITE_KEY,
+    baseUrl: real ? REAL_BASE_URL : `${location.origin}/mock`,
+    features: featureList(settings.features),
+    position: 'bottom-left',
+  });
+  setContext(parseContext(settings.contextJson) ?? {});
+  identify(
+    settings.identified ? { email: 'reviewer@example.com', name: 'Playground reviewer' } : null,
+  );
 }
 
-featureSelect.addEventListener('change', configure);
-reportButton.addEventListener('click', () => open('capture'));
-annotateButton.addEventListener('click', () => open('annotation'));
-let taskCount = 0;
-taskButton.addEventListener('click', () => {
-  taskCount += 1;
-  taskButton.textContent = `Add a task · ${taskCount}`;
+setProbe((event: ProbeEvent) => {
+  if (event.topic === 'buffer') {
+    data.buffer = { segments: event.segments, events: event.events, bytes: event.bytes };
+  } else {
+    data.summary = { console: event.console, requests: event.requests };
+  }
+  inspector.update({ ...data });
+});
+const unsubscribe = subscribe((widget) => {
+  data.widget = widget;
+  inspector.update({ ...data });
 });
 
-const unsubscribe = subscribe(renderState);
-renderState(getState());
-configure();
+configure(settings);
 
 import.meta.hot?.dispose(() => {
   unsubscribe();
+  setProbe(null);
   destroy();
 });

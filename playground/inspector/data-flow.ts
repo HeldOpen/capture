@@ -78,13 +78,13 @@ export function classify(input: FlowInputs): FlowRow[] {
       ? {
           item: 'Replay buffer',
           where: 'local',
-          reason: `${buffer.segments} segments, ${buffer.events} events held in memory until a report is submitted.`,
+          reason: `${buffer.segments} segment(s), ${buffer.events} events held in memory until a report is submitted.`,
           size: formatBytes(buffer.bytes),
         }
       : {
           item: 'Replay buffer',
           where: 'local',
-          reason: 'No probe attached, so its size is unknown.',
+          reason: 'Nothing reported yet: the recorder is idle or restarting.',
         },
   );
   if (summary) {

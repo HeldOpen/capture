@@ -27,6 +27,24 @@ button[data-role="launcher"] svg {
   height: 60%;
   overflow: visible;
 }
+
+/* Embedded: a pill with the ring and a "Leave feedback" label, compact enough for a nav bar. */
+:host([data-embedded]) {
+  --launcher-size: var(--ho-launcher-size, 40px);
+}
+button[data-role="launcher"][data-labelled] {
+  grid-auto-flow: column;
+  gap: 8px;
+  width: auto;
+  padding: 0 16px 0 calc(var(--launcher-size) * 0.2);
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+button[data-role="launcher"][data-labelled] svg {
+  width: calc(var(--launcher-size) * 0.6);
+  height: calc(var(--launcher-size) * 0.6);
+}
 .ring-start {
   stop-color: var(--ring-start);
 }

@@ -168,7 +168,9 @@ init({ siteKey: 'hoc_YOUR_SITE_KEY', launcherContainer: '#feedback' });
 
 The script embed takes `data-launcher-container="#feedback"`, and the React
 provider takes `launcherContainer="#feedback"` (a selector, not an element).
-The launcher then sits inline, sized by `--ho-launcher-size` (default 56px). Its
+The launcher then sits inline as a "Leave feedback" button (the ring plus a
+label, sized by `--ho-launcher-size`, default 40px; style the `label` part to
+change the text's look). Its
 menu opens toward whichever side of the screen has room, and report and
 annotation panels still appear in the `position` corner. If the selector matches
 nothing, the widget warns in the console and shows the floating launcher.
@@ -191,7 +193,7 @@ Also available: `--ho-bg`, `--ho-surface`, `--ho-fg`, `--ho-muted`, `--ho-line`,
 `--ho-accent-fg`, `--ho-focus`, `--ho-danger`, `--ho-success`, `--ho-radius`,
 `--ho-shadow`, `--ho-font`, `--ho-launcher-size`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
 `--ho-ring-press-ease`. For anything beyond that, style the exposed shadow parts,
-for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`,
+for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`, `label` (embedded only),
 `menu`, `menu-item`, `panel`, `toolbar`. To use your own trigger instead, pass
 `launcher: false` and call `open()`.
 

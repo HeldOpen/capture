@@ -1,0 +1,125 @@
+.app-inspector {
+  font-size: 0.85rem;
+}
+.app-inspector section {
+  padding: 12px 16px 24px;
+}
+.insp-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: #fff;
+}
+.insp-tabs button {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  padding: 10px;
+  border-bottom: 2px solid transparent;
+}
+.insp-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  font-weight: 650;
+}
+.insp-status {
+  font-weight: 650;
+}
+.insp-controls {
+  display: grid;
+  gap: 10px;
+}
+.insp-controls label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.insp-controls .insp-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insp-controls input:not([type="checkbox"]),
+.insp-controls select,
+.insp-controls textarea {
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  width: 100%;
+}
+.insp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.insp-muted {
+  color: var(--muted);
+}
+.insp-error {
+  color: #a1281f;
+  margin: 0;
+}
+.insp-stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 16px 0 8px;
+}
+.insp-stats dt {
+  color: var(--muted);
+}
+.insp-stats dd {
+  margin: 0;
+  text-align: right;
+}
+.insp-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.insp-requests li {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.insp-requests pre {
+  overflow: auto;
+  max-height: 220px;
+  background: #f3f5f2;
+  padding: 8px;
+  border-radius: 6px;
+}
+.insp-flow {
+  width: 100%;
+  border-collapse: collapse;
+}
+.insp-flow th,
+.insp-flow td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.insp-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.insp-sent,
+.insp-ok {
+  background: #dff1e6;
+  color: #1c5a3a;
+}
+.insp-local {
+  background: #e4ebf6;
+  color: #26467a;
+}
+.insp-redacted {
+  background: #f4e8d2;
+  color: #7a4d10;
+}
+.insp-bad {
+  background: #f7dcd8;
+  color: #8f2219;
+}

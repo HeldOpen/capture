@@ -1,0 +1,53 @@
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** circle-stroke.svg's own box: a 28.0066 radius ring with a 0.381 x radius stroke. */
+const VIEW_BOX = 66.686;
+const CENTRE = VIEW_BOX / 2;
+const RADIUS = 28.006622;
+const STROKE = 10.6692;
+/** The mark's gap begins here, measured clockwise from 3 o'clock. */
+const GAP_END_DEGREES = -47;
+
+const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    node.setAttribute(name, value);
+  }
+  return node;
+};
+
+/**
+ * The Held Open ring as a real circle, so the gap can animate. `pathLength` is
+ * 360 so a dash pattern reads in degrees: the CSS sets the arc and gap per
+ * state, and the gradient stops come from `--ring-start` / `--ring-end`.
+ */
+export function createRing(): SVGSVGElement {
+  const ring = svg('svg', {
+    viewBox: `0 0 ${VIEW_BOX} ${VIEW_BOX}`,
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  ring.setAttribute('part', 'ring');
+
+  const gradient = svg('linearGradient', { id: 'ho-ring', x1: '0', y1: '0', x2: '1', y2: '1' });
+  gradient.append(
+    svg('stop', { offset: '0%', class: 'ring-start' }),
+    svg('stop', { offset: '100%', class: 'ring-end' }),
+  );
+  ring.append(gradient);
+
+  ring.append(
+    svg('circle', {
+      class: 'ring-arc',
+      cx: String(CENTRE),
+      cy: String(CENTRE),
+      r: String(RADIUS),
+      pathLength: '360',
+      fill: 'none',
+      stroke: 'url(#ho-ring)',
+      'stroke-width': String(STROKE),
+      transform: `rotate(${GAP_END_DEGREES} ${CENTRE} ${CENTRE})`,
+    }),
+  );
+  return ring;
+}

@@ -1,0 +1,37 @@
+[data-redaction-layer] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+}
+[data-redaction] {
+  position: fixed;
+  overflow: hidden;
+  box-sizing: border-box;
+  font:
+    650 10px / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 4px;
+}
+[data-redaction="blocked"] {
+  border: 2px solid #b42318;
+  color: #b42318;
+  background: repeating-linear-gradient(45deg, #b4231833 0 6px, #b4231811 6px 12px);
+}
+[data-redaction="password"] {
+  border: 2px solid #6d28d9;
+  color: #6d28d9;
+  background: #6d28d91f;
+}
+[data-redaction="field"] {
+  border: 2px dashed #b45309;
+  color: #b45309;
+  background: #b4530922;
+}
+[data-redaction="text"] {
+  border: 2px dotted #b45309;
+  color: #b45309;
+  background: #b4530914;
+}

@@ -123,3 +123,38 @@
   background: #f7dcd8;
   color: #8f2219;
 }
+
+.insp-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.insp-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insp-key {
+  width: 22px;
+  height: 14px;
+  flex: none;
+}
+.insp-key-blocked {
+  border: 2px solid #b42318;
+  background: repeating-linear-gradient(45deg, #b4231833 0 4px, #b4231811 4px 8px);
+}
+.insp-key-password {
+  border: 2px solid #6d28d9;
+  background: #6d28d91f;
+}
+.insp-key-field {
+  border: 2px dashed #b45309;
+  background: #b4530922;
+}
+.insp-key-text {
+  border: 2px dotted #b45309;
+  background: #b4530914;
+}

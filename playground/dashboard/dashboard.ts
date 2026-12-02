@@ -24,6 +24,10 @@ export function mountDashboard(root: HTMLElement): Dashboard {
         <a href="#tasks">Tasks</a>
         <a href="#team">Team</a>
         <a href="#billing">Billing</a>
+        <div class="dash-nav-feedback">
+          <span>Need a hand?</span>
+          <div id="feedback-slot"></div>
+        </div>
       </nav>
       <main class="dash-main">
         <h1 id="overview">Overview</h1>

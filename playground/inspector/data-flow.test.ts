@@ -20,7 +20,7 @@ const base: FlowInputs = {
   buffer: null,
   summary: null,
   storageKeys: [],
-  dom: { masked: 0, blocked: 0, passwords: 0 },
+  dom: { maskedText: 0, fields: 0, blocked: 0, passwords: 0 },
 };
 
 const row = (rows: ReturnType<typeof classify>, item: string) => rows.find((r) => r.item === item);
@@ -49,19 +49,35 @@ describe('classify', () => {
     expect(row(rows, 'ho-annotate:hoc_playground')?.where).toBe('local');
   });
 
-  it('reports masked, blocked and password content as redacted, only when present', () => {
+  it('reports each kind of hidden content as redacted, only when present', () => {
     expect(classify(base).some((r) => r.where === 'redacted')).toBe(false);
-    const rows = classify({ ...base, dom: { masked: 2, blocked: 1, passwords: 1 } });
-    expect(rows.filter((r) => r.where === 'redacted')).toHaveLength(3);
+    const rows = classify({
+      ...base,
+      dom: { maskedText: 2, fields: 3, blocked: 1, passwords: 1 },
+    });
+    expect(rows.filter((r) => r.where === 'redacted').map((r) => r.item)).toEqual([
+      'Form fields',
+      'Password fields',
+      'Masked text',
+      'Blocked areas',
+    ]);
+  });
+});
+
+describe('classify wording', () => {
+  it('uses the singular for a single element', () => {
+    const rows = classify({ ...base, dom: { maskedText: 0, fields: 0, blocked: 1, passwords: 1 } });
+    expect(row(rows, 'Blocked areas')?.reason).toMatch(/^1 element with/);
+    expect(row(rows, 'Password fields')?.reason).toMatch(/^1 password input;/);
   });
 });
 
 describe('scanDom', () => {
-  it('counts masked, blocked and password elements', () => {
+  it('counts each kind of hidden element', () => {
     document.body.innerHTML = `
       <p data-ho-mask>a</p><p data-ho-mask>b</p>
       <div data-ho-block></div><input type="password" /><input type="text" />`;
-    expect(scanDom(document)).toEqual({ masked: 2, blocked: 1, passwords: 1 });
+    expect(scanDom(document)).toEqual({ maskedText: 2, fields: 1, blocked: 1, passwords: 1 });
   });
 });
 

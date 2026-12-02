@@ -3,6 +3,7 @@ import { buildControls, type ControlActions } from './controls';
 import { type FlowInputs, classify, scanDom } from './data-flow';
 import { el } from './dom';
 import { type MockLog, fetchMockLog } from './mock-client';
+import { REDACTION_LABELS } from './redaction';
 import { renderRequests } from './requests';
 import type { Settings } from './settings';
 import './inspector.css';
@@ -21,6 +22,7 @@ export type Inspector = { update(data: InspectorData): void };
 export function mountInspector(
   root: HTMLElement,
   initial: Settings,
+  showLayer: boolean,
   actions: ControlActions,
   initialData: InspectorData,
 ): Inspector {
@@ -40,7 +42,7 @@ export function mountInspector(
     'section',
     {},
     status,
-    buildControls(initial, actions),
+    buildControls(initial, showLayer, actions),
     unavailable,
     stats,
     el('h3', {}, 'Uploads'),
@@ -119,12 +121,13 @@ function stat(label: string, value: string): [HTMLElement, HTMLElement] {
 }
 
 function flowView(data: InspectorData, log: MockLog | null): HTMLElement {
+  const dom = scanDom(document.getElementById('dashboard') ?? document);
   const rows = classify({
     lastSent: [...(log?.entries ?? [])].reverse().find((entry) => entry.status === 201) ?? null,
     buffer: data.buffer,
     summary: data.summary,
     storageKeys: storageKeys(),
-    dom: scanDom(document.getElementById('dashboard') ?? document),
+    dom,
   });
   const table = el(
     'table',
@@ -148,6 +151,7 @@ function flowView(data: InspectorData, log: MockLog | null): HTMLElement {
   return el(
     'div',
     {},
+    legend(dom),
     el(
       'p',
       { className: 'insp-muted' },
@@ -168,4 +172,26 @@ function storageKeys(): string[] {
     }
   }
   return keys;
+}
+
+/** Key for the redaction layer drawn over the page: same labels, same border styles. */
+function legend(counts: ReturnType<typeof scanDom>): HTMLElement {
+  const entries: [keyof typeof REDACTION_LABELS, number][] = [
+    ['blocked', counts.blocked],
+    ['password', counts.passwords],
+    ['field', counts.fields],
+    ['text', counts.maskedText],
+  ];
+  return el(
+    'ul',
+    { className: 'insp-legend', ariaLabel: 'Redaction layer key' },
+    ...entries.map(([kind, count]) =>
+      el(
+        'li',
+        {},
+        el('span', { className: `insp-key insp-key-${kind}` }),
+        `${REDACTION_LABELS[kind]} · ${count}`,
+      ),
+    ),
+  );
 }

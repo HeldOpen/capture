@@ -1,5 +1,6 @@
 import { BLOCK_ATTR, MASK_ATTR } from '../../src/shared/attrs';
 import type { MockEntry } from '../mock/parse';
+import { type RedactionCounts, countRedactions, findRedactions } from './redaction';
 
 export type FlowRow = {
   item: string;
@@ -13,8 +14,10 @@ export type FlowInputs = {
   buffer: { segments: number; events: number; bytes: number } | null;
   summary: { console: number; requests: number } | null;
   storageKeys: string[];
-  dom: { masked: number; blocked: number; passwords: number };
+  dom: RedactionCounts;
 };
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {
@@ -26,19 +29,18 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function scanDom(root: ParentNode): FlowInputs['dom'] {
-  return {
-    masked: root.querySelectorAll(`[${MASK_ATTR}]`).length,
-    blocked: root.querySelectorAll(`[${BLOCK_ATTR}]`).length,
-    passwords: root.querySelectorAll('input[type="password"]').length,
-  };
+export function scanDom(root: ParentNode): RedactionCounts {
+  return countRedactions(findRedactions(root));
 }
 
 /** One row per thing the widget holds, labelled by where it ends up. */
 export function classify(input: FlowInputs): FlowRow[] {
-  const rows: FlowRow[] = [];
   const { lastSent, buffer, summary, storageKeys, dom } = input;
+  return [...sentRows(lastSent), ...localRows(buffer, summary, storageKeys), ...redactedRows(dom)];
+}
 
+function sentRows(lastSent: FlowInputs['lastSent']): FlowRow[] {
+  const rows: FlowRow[] = [];
   if (lastSent) {
     rows.push({
       item: 'Note',
@@ -73,6 +75,15 @@ export function classify(input: FlowInputs): FlowRow[] {
     }
   }
 
+  return rows;
+}
+
+function localRows(
+  buffer: FlowInputs['buffer'],
+  summary: FlowInputs['summary'],
+  storageKeys: string[],
+): FlowRow[] {
+  const rows: FlowRow[] = [];
   rows.push(
     buffer
       ? {
@@ -102,25 +113,37 @@ export function classify(input: FlowInputs): FlowRow[] {
     });
   }
 
-  if (dom.masked > 0) {
+  return rows;
+}
+
+function redactedRows(dom: RedactionCounts): FlowRow[] {
+  const rows: FlowRow[] = [];
+  if (dom.fields > 0) {
     rows.push({
-      item: 'Masked text',
+      item: 'Form fields',
       where: 'redacted',
-      reason: `${dom.masked} elements with ${MASK_ATTR}; replaced in replay and screenshot.`,
-    });
-  }
-  if (dom.blocked > 0) {
-    rows.push({
-      item: 'Blocked areas',
-      where: 'redacted',
-      reason: `${dom.blocked} elements with ${BLOCK_ATTR}; grey box in replay, skipped in screenshots.`,
+      reason: `${plural(dom.fields, 'field')}; values are masked in replays and screenshots.`,
     });
   }
   if (dom.passwords > 0) {
     rows.push({
       item: 'Password fields',
       where: 'redacted',
-      reason: `${dom.passwords} password inputs; values are masked.`,
+      reason: `${plural(dom.passwords, 'password input')}; values are masked.`,
+    });
+  }
+  if (dom.maskedText > 0) {
+    rows.push({
+      item: 'Masked text',
+      where: 'redacted',
+      reason: `${plural(dom.maskedText, 'element')} with ${MASK_ATTR}; text is masked in replays and screenshots.`,
+    });
+  }
+  if (dom.blocked > 0) {
+    rows.push({
+      item: 'Blocked areas',
+      where: 'redacted',
+      reason: `${plural(dom.blocked, 'element')} with ${BLOCK_ATTR}; a grey box in replays, skipped in screenshots.`,
     });
   }
   return rows;

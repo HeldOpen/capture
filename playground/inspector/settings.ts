@@ -5,6 +5,7 @@ export type Settings = {
   features: 'both' | WidgetMode;
   backend: 'mock' | 'real';
   realSiteKey: string;
+  launcher: 'floating' | 'embedded';
   identified: boolean;
   contextJson: string;
 };

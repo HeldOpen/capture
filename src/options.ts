@@ -8,6 +8,7 @@ export type ResolvedWidgetOptions = {
   initialMode: WidgetMode;
   position: WidgetPosition;
   launcher: boolean;
+  launcherContainer: string | HTMLElement | null;
   capture: { closeOnSubmit: boolean };
   annotation: {
     hotkey: string | false;
@@ -56,6 +57,7 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
     initialMode,
     position: input.position === 'bottom-right' ? 'bottom-right' : 'bottom-left',
     launcher: input.launcher !== false,
+    launcherContainer: resolveLauncherContainer(input.launcherContainer),
     capture: { closeOnSubmit: input.capture?.closeOnSubmit === true },
     annotation: {
       hotkey: input.annotation?.hotkey ?? DEFAULT_HOTKEY,
@@ -63,4 +65,18 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
       warnOnLeave: input.annotation?.warnOnLeave !== false,
     },
   };
+}
+
+function resolveLauncherContainer(value: unknown): string | HTMLElement | null {
+  if (value === undefined) {
+    return null;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    return value.trim();
+  }
+  // nodeType rather than instanceof: the element may come from another frame or realm.
+  if (typeof value === 'object' && value !== null && (value as Node).nodeType === 1) {
+    return value as HTMLElement;
+  }
+  throw new Error('init(): launcherContainer must be a non-empty selector string or an element.');
 }

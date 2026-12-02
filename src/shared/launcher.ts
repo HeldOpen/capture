@@ -1,9 +1,12 @@
 import { createWidgetHost } from './ui/host';
-import { BLOCK_ATTR } from './attrs';
+import { BLOCK_ATTR, WIDGET_ROOT_ATTR } from './attrs';
 import type { WidgetMode, WidgetPosition, WidgetState } from '../types';
 import css from './launcher.css?inline';
 import { launcherStrings } from './launcher.strings';
 import { createRing } from './ring';
+
+/** Space the two-item menu needs, with its offset and shadow. */
+const MENU_ROOM_PX = 120;
 
 /** One feature selector for the widget; feature controllers own their overlays. */
 export class WidgetLauncher {
@@ -18,6 +21,8 @@ export class WidgetLauncher {
       this.setMenuOpen(false);
     }
   };
+  /** Inline in the host page rather than floating in a corner. */
+  readonly embedded: boolean;
   private widgetOpen = false;
   private menuOpen = false;
 
@@ -27,10 +32,12 @@ export class WidgetLauncher {
     lang: string,
     onOpen: (mode?: WidgetMode) => void,
     onClose: () => void,
+    container: Element | null = null,
   ) {
+    this.embedded = container !== null;
     this.strings = launcherStrings(lang);
     this.modes = modes;
-    this.host.setAttribute('data-ho-widget-root', '');
+    this.host.setAttribute(WIDGET_ROOT_ATTR, '');
     this.host.setAttribute(BLOCK_ATTR, '');
     // A focus event from inside the shadow tree is retargeted to the host, so only
     // redirect when the host itself took focus.
@@ -41,7 +48,12 @@ export class WidgetLauncher {
     });
     this.host.setAttribute('data-position', position);
     this.host.tabIndex = -1;
-    this.host.style.cssText += `position:fixed;bottom:16px;${position === 'bottom-right' ? 'right' : 'left'}:16px;z-index:2147483002;`;
+    if (container) {
+      this.host.setAttribute('data-embedded', '');
+      this.host.style.cssText += 'display:inline-block;position:relative;';
+    } else {
+      this.host.style.cssText += `position:fixed;bottom:16px;${position === 'bottom-right' ? 'right' : 'left'}:16px;z-index:2147483002;`;
+    }
     const root = this.host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = css;
@@ -84,7 +96,7 @@ export class WidgetLauncher {
       group.addEventListener(type, (event) => event.stopPropagation());
     }
     root.append(group);
-    document.body.append(this.host);
+    (container ?? document.body).append(this.host);
     this.render();
   }
 
@@ -150,8 +162,17 @@ export class WidgetLauncher {
   private setMenuOpen(open: boolean): void {
     if (open !== this.menuOpen) {
       this.menuOpen = open;
+      if (open) {
+        this.placeMenu();
+      }
       this.render();
     }
+  }
+
+  /** Open toward the side of the viewport with room, so an embedded launcher near either edge still works. */
+  private placeMenu(): void {
+    const roomBelow = window.innerHeight - this.host.getBoundingClientRect().bottom;
+    this.menu?.setAttribute('data-side', roomBelow > MENU_ROOM_PX ? 'below' : 'above');
   }
 
   /** While the menu or the widget is open the ring stays closed: it is the held-open state. */

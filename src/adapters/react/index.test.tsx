@@ -154,6 +154,16 @@ describe('WidgetProvider', () => {
     expect(vi.mocked(core.init).mock.calls.at(-1)?.[0]).toEqual({ ...baseOptions, ...options });
   });
 
+  it('forwards a launcher container selector', () => {
+    act(() =>
+      root.render(<WidgetProvider {...baseOptions} launcherContainer="#feedback" user={ada} />),
+    );
+    expect(vi.mocked(core.init).mock.calls.at(-1)?.[0]).toEqual({
+      ...baseOptions,
+      launcherContainer: '#feedback',
+    });
+  });
+
   it('leaves one active initialization under StrictMode', () => {
     act(() =>
       root.render(

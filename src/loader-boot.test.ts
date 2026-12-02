@@ -139,6 +139,22 @@ describe('boot', () => {
     expect(importer).not.toHaveBeenCalled();
   });
 
+  it('passes the launcher container selector through from the script tag', async () => {
+    addScript({ 'data-site': 'hoc_1', 'data-launcher-container': '#feedback' });
+    const core = fakeCore();
+    boot(
+      { window, document },
+      ENTRY,
+      vi.fn(async () => core),
+    );
+    api().identify({ email: 'ada@example.com' });
+    api().open('capture');
+    await flush();
+    expect(core.init).toHaveBeenCalledWith(
+      expect.objectContaining({ launcherContainer: '#feedback' }),
+    );
+  });
+
   it('imports from the script origin once, initializes options and drains mutations in order', async () => {
     addScript({ 'data-site': 'hoc_1', 'data-position': 'bottom-right', 'data-launcher': 'false' });
     const core = fakeCore();

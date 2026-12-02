@@ -15,6 +15,7 @@
   --danger: var(--ho-danger, #c0392b);
   --success: var(--ho-success, #2f855a);
   --radius: var(--ho-radius, 7px);
+  --launcher-size: var(--ho-launcher-size, 56px);
   --shadow: var(--ho-shadow, 0 4px 18px #1c3d6b26);
   --ring-start: var(--ho-ring-start, #2ec4b6);
   --ring-end: var(--ho-ring-end, #1b1b6f);

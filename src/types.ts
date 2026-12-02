@@ -21,6 +21,12 @@ export type WidgetOptions = {
   initialMode?: WidgetMode;
   position?: WidgetPosition;
   launcher?: boolean;
+  /**
+   * Render the launcher inline inside this element (or the first match of this
+   * selector) instead of floating in the corner. Feature panels still use
+   * `position`. A selector that matches nothing falls back to the floating launcher.
+   */
+  launcherContainer?: string | HTMLElement;
   capture?: CaptureOptions;
   annotation?: AnnotationOptions;
 };

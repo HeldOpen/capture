@@ -1,3 +1,4 @@
+import { WIDGET_ROOT_ATTR } from '../shared/attrs';
 import { accessibleName, computeRole } from './pins/a11y';
 import { capturePin, pageUrl } from './pins/capture';
 import { cropElement } from './pins/crop';
@@ -326,7 +327,7 @@ export function startAnnotation(
     let node = target as Node | null;
     while (node) {
       // The shared launcher remains usable while annotation is picking.
-      if (node instanceof Element && node.hasAttribute('data-ho-widget-root')) {
+      if (node instanceof Element && node.hasAttribute(WIDGET_ROOT_ATTR)) {
         return true;
       }
       node = node.parentNode ?? (node as ShadowRoot).host ?? null;

@@ -5,9 +5,9 @@
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 4px);
   padding: 14px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--shadow);
   display: grid;
   gap: 10px;
 }
@@ -21,7 +21,7 @@ textarea {
   min-height: 96px;
   resize: vertical;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 8px;
   background: var(--bg);
 }
@@ -54,7 +54,7 @@ label.check {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 6px 8px 6px 14px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow);
 }
 .dot {
   width: 9px;

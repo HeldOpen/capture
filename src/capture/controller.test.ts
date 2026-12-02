@@ -56,6 +56,17 @@ beforeEach(async () => {
 });
 afterEach(() => core.destroy());
 
+describe('styling hooks', () => {
+  it('exposes the report panel as a shadow part hosts can restyle', async () => {
+    core.init(options);
+    core.identify({ email: 'ada@example.com' });
+    await flush();
+    expect(host()!.shadowRoot!.querySelector('[data-role=panel]')!.getAttribute('part')).toBe(
+      'panel',
+    );
+  });
+});
+
 describe('debug probe', () => {
   it('reports buffer and summary stats once the recorder runs, and is silent with no probe', async () => {
     const { setProbe } = await import('../debug-probe');

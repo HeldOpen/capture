@@ -1,7 +1,8 @@
 :host {
   all: initial;
   font:
-    14px / 1.4 system-ui,
+    14px / 1.4 var(--ho-font, "IBM Plex Sans"),
+    system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;

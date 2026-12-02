@@ -1,6 +1,7 @@
 import { destroy, getState, identify, init, open, setContext, subscribe } from '../src/index';
 import { type ProbeEvent, setProbe } from '../src/debug-probe';
 import { mountDashboard } from './dashboard/dashboard';
+import { mountRedactionLayer } from './inspector/redaction-layer';
 import { type InspectorData, mountInspector } from './inspector/inspector';
 import { MOCK_SITE_KEY, type Settings, featureList, parseContext } from './inspector/settings';
 import './app.css';
@@ -8,6 +9,7 @@ import './app.css';
 const settings: Settings = {
   features: 'both',
   backend: 'mock',
+  launcher: 'floating',
   realSiteKey: import.meta.env.VITE_CAPTURE_SITE_KEY?.trim() ?? '',
   identified: true,
   contextJson: '{"playground":"true"}',
@@ -16,11 +18,19 @@ const REAL_BASE_URL = 'https://app.heldopen.com';
 
 const data: InspectorData = { widget: getState(), buffer: null, summary: null };
 
-mountDashboard(document.getElementById('dashboard')!);
+const dashboardRoot = document.getElementById('dashboard')!;
+mountDashboard(dashboardRoot);
+const redactionLayer = mountRedactionLayer(dashboardRoot);
+redactionLayer.setVisible(true);
 const inspector = mountInspector(
   document.getElementById('inspector')!,
   settings,
-  { onSettings: (next) => configure(next), openWidget: (mode) => open(mode) },
+  true,
+  {
+    onSettings: (next) => configure(next),
+    onRedactionLayer: (visible) => redactionLayer.setVisible(visible),
+    openWidget: (mode) => open(mode),
+  },
   data,
 );
 
@@ -36,6 +46,7 @@ function configure(next: Settings): void {
     baseUrl: real ? REAL_BASE_URL : `${location.origin}/mock`,
     features: featureList(settings.features),
     position: 'bottom-left',
+    launcherContainer: settings.launcher === 'embedded' ? '#feedback-slot' : undefined,
   });
   setContext(parseContext(settings.contextJson) ?? {});
   identify(
@@ -61,5 +72,6 @@ configure(settings);
 import.meta.hot?.dispose(() => {
   unsubscribe();
   setProbe(null);
+  redactionLayer.destroy();
   destroy();
 });

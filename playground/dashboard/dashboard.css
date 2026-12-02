@@ -22,6 +22,21 @@
 .dash-nav a[aria-current="page"] {
   background: #33443a;
 }
+.dash-nav {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.dash-nav-feedback {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  font-size: 0.85rem;
+  color: #aebfb3;
+}
 .dash-main {
   padding: 24px 28px 120px;
 }

@@ -5,11 +5,16 @@ import { type Settings, parseContext } from './settings';
 
 export type ControlActions = {
   onSettings(settings: Settings): void;
+  onRedactionLayer(visible: boolean): void;
   openWidget(mode: 'capture' | 'annotation'): void;
 };
 
 /** Built once so typing in a field is never interrupted by a re-render. */
-export function buildControls(initial: Settings, actions: ControlActions): HTMLElement {
+export function buildControls(
+  initial: Settings,
+  showLayer: boolean,
+  actions: ControlActions,
+): HTMLElement {
   let settings = initial;
   const apply = (patch: Partial<Settings>) => {
     settings = { ...settings, ...patch };
@@ -36,6 +41,19 @@ export function buildControls(initial: Settings, actions: ControlActions): HTMLE
     settings.backend,
     (value) => apply({ backend: value as Settings['backend'] }),
   );
+
+  const launcher = select(
+    'Launcher',
+    [
+      ['floating', 'Floating in the corner'],
+      ['embedded', 'Embedded in the sidebar'],
+    ],
+    settings.launcher,
+    (value) => apply({ launcher: value as Settings['launcher'] }),
+  );
+
+  const layer = el('input', { type: 'checkbox', checked: showLayer });
+  layer.addEventListener('change', () => actions.onRedactionLayer(layer.checked));
 
   const siteKey = el('input', { value: settings.realSiteKey, placeholder: 'hoc_YOUR_SITE_KEY' });
   siteKey.addEventListener('change', () => apply({ realSiteKey: siteKey.value.trim() }));
@@ -96,8 +114,10 @@ export function buildControls(initial: Settings, actions: ControlActions): HTMLE
     { className: 'insp-controls', onsubmit: (event: Event) => event.preventDefault() },
     features,
     backend,
+    launcher,
     el('label', {}, 'Site key (real backend)', siteKey),
     el('label', { className: 'insp-inline' }, identified, 'Identify the reporter'),
+    el('label', { className: 'insp-inline' }, layer, 'Show redaction layer'),
     el('label', {}, 'Host context (JSON)', context),
     contextError,
     fault,

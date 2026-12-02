@@ -1,6 +1,6 @@
 # Held Open Capture Widget
 
-Feedback capture and page annotations for [Held Open](https://app.heldopen.com).
+Feedback capture and page annotations for [Held Open](https://heldopen.com).
 Install one widget and enable capture, annotation, or both. The core is
 framework-independent; a React adapter and an embeddable script are included.
 
@@ -180,12 +180,12 @@ custom properties on `:root` or any ancestor of the page:
 
 ```css
 :root {
-  --ho-accent: #0a6c5a;          /* primary buttons, pins, selected states */
-  --ho-ring-start: #0a6c5a;      /* launcher ring gradient */
+  --ho-accent: #0a6c5a; /* primary buttons, pins, selected states */
+  --ho-ring-start: #0a6c5a; /* launcher ring gradient */
   --ho-ring-end: #123;
-  --ho-ring-in: 0.2s;            /* widen on hover/focus */
-  --ho-ring-out: 0.3s;           /* release */
-  --ho-ring-press: 0.15s;        /* close on press */
+  --ho-ring-in: 0.2s; /* widen on hover/focus */
+  --ho-ring-out: 0.3s; /* release */
+  --ho-ring-press: 0.15s; /* close on press */
 }
 ```
 
@@ -202,7 +202,7 @@ for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `rin
 | Option                     | Purpose                                                                     | Default                                  |
 | -------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
 | `siteKey`                  | Public capture-site key                                                     | Required                                 |
-| `baseUrl`                  | Held Open origin; set only for a vanity URL (or local development)         | `https://app.heldopen.com`               |
+| `baseUrl`                  | Held Open origin; set only for a vanity URL (or local development)          | `https://app.heldopen.com`               |
 | `features`                 | Enabled modes: `capture`, `annotation`, or both                             | `['capture']`                            |
 | `initialMode`              | Initially selected mode; must be enabled                                    | Capture if enabled, otherwise annotation |
 | `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |

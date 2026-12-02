@@ -15,7 +15,9 @@
   "packageManager": "pnpm@10.34.5",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "dist-script/capture.js",
+    "dist-script/assets"
   ],
   "exports": {
     ".": {
@@ -36,6 +38,7 @@
     "build:script": "vite build -c vite.script.config.ts && vite build -c vite.loader.config.ts",
     "build": "pnpm build:lib && pnpm build:script",
     "check:size": "node scripts/check-size.mjs",
+    "check:package": "node scripts/check-package.mjs",
     "check:readability": "biome check .",
     "check": "pnpm typecheck && pnpm check:readability && pnpm test"
   },

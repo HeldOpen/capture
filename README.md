@@ -318,6 +318,9 @@ Feature code depends on shared code; adapters depend on the public widget.
 Tests are colocated with the code they exercise. Styles are authored in CSS
 files and imported with `?inline` for injection into shadow roots.
 
+The published package also carries the script build (`dist-script/`), which the
+Held Open server serves as `/capture.js`.
+
 `pnpm build` produces the ESM library in `dist/` and the hosted script build
 in `dist-script/`. The latter contains `capture.js` and hashed JavaScript
 chunks under `assets/`; deploy both together. Styles stay inside JavaScript,

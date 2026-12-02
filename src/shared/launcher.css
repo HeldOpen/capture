@@ -1,22 +1,117 @@
 @import "./ui/base.css";
+
 .launcher {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-width: calc(100vw - 32px);
+  position: relative;
+}
+
+/* Ring motion follows brand/MOTION.md: hover or focus widens the gap by 15deg
+   (0.2s), release returns in 0.3s, press seals it in 0.15s. Dash values are in
+   degrees because the circle's pathLength is 360. */
+button[data-role="launcher"] {
+  --arc: 316.2;
+  --gap: 43.8;
+  --shift: 0;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--line);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+button[data-role="launcher"] svg {
+  width: 34px;
+  height: 34px;
+  overflow: visible;
+}
+.ring-start {
+  stop-color: var(--ring-start);
+}
+.ring-end {
+  stop-color: var(--ring-end);
+}
+.ring-arc {
+  stroke-dasharray: var(--arc) var(--gap);
+  stroke-dashoffset: var(--shift);
+  transition:
+    stroke-dasharray var(--ring-out) var(--ring-out-ease),
+    stroke-dashoffset var(--ring-out) var(--ring-out-ease);
+}
+@media (hover: hover), (any-hover: hover) {
+  button[data-role="launcher"]:not([data-engaged]):hover:not(:disabled) {
+    --arc: 301.2;
+    --gap: 58.8;
+    --shift: -7.5;
+  }
+  button[data-role="launcher"]:not([data-engaged]):hover:not(:disabled) .ring-arc {
+    transition-duration: var(--ring-in);
+    transition-timing-function: var(--ring-in-ease);
+  }
+}
+button[data-role="launcher"]:not([data-engaged]):focus-visible:not(:disabled) {
+  --arc: 301.2;
+  --gap: 58.8;
+  --shift: -7.5;
+}
+button[data-role="launcher"]:not([data-engaged]):focus-visible:not(:disabled) .ring-arc {
+  transition-duration: var(--ring-in);
+  transition-timing-function: var(--ring-in-ease);
+}
+button[data-role="launcher"]:active:not(:disabled),
+button[data-role="launcher"][data-engaged] {
+  --arc: 360;
+  --gap: 0;
+  --shift: 0;
+}
+button[data-role="launcher"]:active:not(:disabled) .ring-arc,
+button[data-role="launcher"][data-engaged] .ring-arc {
+  transition-duration: var(--ring-press);
+  transition-timing-function: var(--ring-press-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-arc {
+    transition: none;
+  }
+  button[data-role="launcher"]:hover,
+  button[data-role="launcher"]:focus-visible,
+  button[data-role="launcher"]:active:not(:disabled) {
+    --arc: 316.2;
+    --gap: 43.8;
+    --shift: 0;
+  }
+  button[data-role="launcher"][data-engaged] {
+    --arc: 360;
+    --gap: 0;
+  }
+}
+
+.menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 180px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--fg);
+  border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: 0 4px 18px #0002;
+  color: var(--fg);
+  box-shadow: var(--shadow);
 }
-button {
+:host([data-position="bottom-right"]) .menu {
+  left: auto;
+  right: 0;
+}
+.menu button {
   border: 0;
-  padding: 9px 10px;
+  text-align: left;
+  padding: 8px 10px;
+  background: transparent;
 }
-button[aria-pressed="true"],
-button[data-role="launcher"] {
-  background: var(--accent);
-  color: var(--accent-fg);
+.menu button:hover,
+.menu button[aria-checked="true"] {
+  background: var(--surface);
 }

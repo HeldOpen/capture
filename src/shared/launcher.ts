@@ -3,13 +3,23 @@ import { BLOCK_ATTR } from './attrs';
 import type { WidgetMode, WidgetPosition, WidgetState } from '../types';
 import css from './launcher.css?inline';
 import { launcherStrings } from './launcher.strings';
+import { createRing } from './ring';
 
 /** One feature selector for the widget; feature controllers own their overlays. */
 export class WidgetLauncher {
   readonly host = createWidgetHost();
-  private readonly launch: HTMLButtonElement;
-  private readonly choices: HTMLButtonElement[] = [];
+  private readonly trigger: HTMLButtonElement;
+  private readonly menu: HTMLElement | null = null;
+  private readonly items: HTMLButtonElement[] = [];
   private readonly strings: ReturnType<typeof launcherStrings>;
+  private readonly modes: readonly WidgetMode[];
+  private readonly closeOnOutsidePress = (event: Event) => {
+    if (!event.composedPath().includes(this.host)) {
+      this.setMenuOpen(false);
+    }
+  };
+  private widgetOpen = false;
+  private menuOpen = false;
 
   constructor(
     position: WidgetPosition,
@@ -19,9 +29,17 @@ export class WidgetLauncher {
     onClose: () => void,
   ) {
     this.strings = launcherStrings(lang);
+    this.modes = modes;
     this.host.setAttribute('data-ho-widget-root', '');
     this.host.setAttribute(BLOCK_ATTR, '');
-    this.host.addEventListener('focus', () => this.launch.focus());
+    // A focus event from inside the shadow tree is retargeted to the host, so only
+    // redirect when the host itself took focus.
+    this.host.addEventListener('focus', (event) => {
+      if (event.composedPath()[0] === this.host) {
+        this.trigger.focus();
+      }
+    });
+    this.host.setAttribute('data-position', position);
     this.host.tabIndex = -1;
     this.host.style.cssText += `position:fixed;bottom:16px;${position === 'bottom-right' ? 'right' : 'left'}:16px;z-index:2147483002;`;
     const root = this.host.attachShadow({ mode: 'open' });
@@ -32,42 +50,125 @@ export class WidgetLauncher {
     group.className = 'launcher';
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', this.strings.title);
-    this.launch = document.createElement('button');
-    this.launch.type = 'button';
-    this.launch.setAttribute('data-role', 'launcher');
-    this.launch.addEventListener('click', () =>
-      this.launch.getAttribute('aria-expanded') === 'true' ? onClose() : onOpen(),
-    );
-    group.append(this.launch);
-    if (modes.length > 1) {
-      for (const mode of modes) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = this.strings[mode];
-        button.setAttribute('data-mode', mode);
-        button.addEventListener('click', () => onOpen(mode));
-        this.choices.push(button);
-        group.append(button);
+
+    this.trigger = document.createElement('button');
+    this.trigger.type = 'button';
+    this.trigger.setAttribute('data-role', 'launcher');
+    this.trigger.setAttribute('part', 'launcher');
+    this.trigger.append(createRing());
+    this.trigger.addEventListener('click', () => {
+      if (this.widgetOpen) {
+        onClose();
+      } else if (this.menu) {
+        this.setMenuOpen(!this.menuOpen);
+      } else {
+        onOpen();
       }
+    });
+
+    if (modes.length > 1) {
+      this.menu = this.buildMenu(onOpen);
+      this.trigger.setAttribute('aria-haspopup', 'menu');
+      this.trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          this.setMenuOpen(true);
+          this.items[0]?.focus();
+        }
+      });
+      group.append(this.menu);
+      document.addEventListener('pointerdown', this.closeOnOutsidePress);
     }
+    group.append(this.trigger);
     for (const type of ['keydown', 'keyup', 'keypress']) {
       group.addEventListener(type, (event) => event.stopPropagation());
     }
     root.append(group);
     document.body.append(this.host);
+    this.render();
   }
 
   update(state: WidgetState, opened: boolean): void {
-    this.launch.textContent = opened ? this.strings.close : this.strings[state.mode ?? 'capture'];
-    this.launch.setAttribute('aria-expanded', String(opened));
-    this.launch.disabled = state.status === 'submitting';
-    for (const button of this.choices) {
-      button.disabled = state.status === 'submitting';
-      button.setAttribute('aria-pressed', String(button.getAttribute('data-mode') === state.mode));
+    this.widgetOpen = opened;
+    if (opened) {
+      this.menuOpen = false;
     }
+    const busy = state.status === 'submitting';
+    this.trigger.disabled = busy;
+    for (const item of this.items) {
+      item.disabled = busy;
+      item.setAttribute('aria-checked', String(item.getAttribute('data-mode') === state.mode));
+    }
+    this.render();
   }
 
   destroy(): void {
+    document.removeEventListener('pointerdown', this.closeOnOutsidePress);
     this.host.remove();
+  }
+
+  private buildMenu(onOpen: (mode?: WidgetMode) => void): HTMLElement {
+    const menu = document.createElement('div');
+    menu.className = 'menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('part', 'menu');
+    menu.setAttribute('data-role', 'menu');
+    menu.setAttribute('aria-label', this.strings.title);
+    for (const mode of this.modes) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('part', 'menu-item');
+      item.setAttribute('data-mode', mode);
+      item.textContent = this.strings[mode];
+      item.addEventListener('click', () => {
+        this.setMenuOpen(false);
+        onOpen(mode);
+      });
+      this.items.push(item);
+      menu.append(item);
+    }
+    menu.addEventListener('keydown', (event) => this.moveInMenu(event));
+    return menu;
+  }
+
+  private moveInMenu(event: KeyboardEvent): void {
+    const current = this.items.findIndex((item) => item === this.host.shadowRoot!.activeElement);
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      this.setMenuOpen(false);
+      if (event.key === 'Escape') {
+        this.trigger.focus();
+      }
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      this.items[(current + step + this.items.length) % this.items.length]?.focus();
+    }
+  }
+
+  private setMenuOpen(open: boolean): void {
+    if (open !== this.menuOpen) {
+      this.menuOpen = open;
+      this.render();
+    }
+  }
+
+  /** While the menu or the widget is open the ring stays closed: it is the held-open state. */
+  private render(): void {
+    const engaged = this.widgetOpen || this.menuOpen;
+    if (this.menu) {
+      this.menu.hidden = !this.menuOpen;
+    }
+    this.trigger.toggleAttribute('data-engaged', engaged);
+    this.trigger.setAttribute('aria-expanded', String(engaged));
+    this.trigger.setAttribute('aria-label', this.triggerLabel());
+  }
+
+  private triggerLabel(): string {
+    if (this.widgetOpen) {
+      return this.strings.close;
+    }
+    return this.menu ? this.strings.title : this.strings[this.modes[0] ?? 'capture'];
   }
 }

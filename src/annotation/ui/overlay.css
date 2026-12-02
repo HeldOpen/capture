@@ -75,3 +75,8 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+.row {
+  display: flex;
+  gap: 0.75rem;
+}

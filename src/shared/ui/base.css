@@ -11,6 +11,8 @@
   --line: var(--ho-line, #dfe6ee);
   --accent: var(--ho-accent, #1c3d6b);
   --accent-fg: var(--ho-accent-fg, #f5f8fb);
+  --accent-hover: var(--ho-accent-hover, #16325a);
+  --accent-hover-fg: var(--ho-accent-hover-fg, #f5f8fb);
   --focus: var(--ho-focus, #2ec4b6);
   --danger: var(--ho-danger, #c0392b);
   --success: var(--ho-success, #2f855a);
@@ -35,6 +37,8 @@
     --line: var(--ho-line, #2a4269);
     --accent: var(--ho-accent, #2ec4b6);
     --accent-fg: var(--ho-accent-fg, #0d1f38);
+    --accent-hover: var(--ho-accent-hover, #1d3457);
+    --accent-hover-fg: var(--ho-accent-hover-fg, #e8eef6);
     --danger: var(--ho-danger, #e0604f);
     --success: var(--ho-success, #4cc38a);
     --shadow: var(--ho-shadow, 0 4px 18px #0006);
@@ -62,10 +66,17 @@ input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-button[data-variant="primary"] {
+button[data-variant="primary"],
+button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-fg);
   border-color: var(--accent);
+}
+/* Must name the colors itself: the neutral hover surface above would otherwise win. */
+button[data-variant="primary"]:hover:not(:disabled),
+button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--accent-hover-fg);
 }
 button:disabled {
   opacity: 0.6;

@@ -28,7 +28,7 @@ CI=true pnpm install --frozen-lockfile
 pnpm check
 pnpm build
 pnpm check:size
-pnpm build:example
+pnpm build:playground
 ```
 
 `pnpm check` runs typechecking, the readability check and unit tests.

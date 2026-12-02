@@ -28,8 +28,8 @@
     }
   },
   "scripts": {
-    "dev": "vite --config examples/vite.config.ts",
-    "build:example": "vite build --config examples/vite.config.ts",
+    "dev": "vite --config playground/vite.config.ts",
+    "build:playground": "vite build --config playground/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit --emitDeclarationOnly false",
     "test": "vitest run",
     "build:lib": "vite build && tsc -p tsconfig.build.json",

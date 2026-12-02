@@ -21,4 +21,4 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: pnpm check:size
-      - run: pnpm build:example
+      - run: pnpm build:playground

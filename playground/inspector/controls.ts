@@ -46,7 +46,7 @@ export function buildControls(
     'Launcher',
     [
       ['floating', 'Floating in the corner'],
-      ['embedded', 'Embedded in the sidebar'],
+      ['embedded', 'Leave feedback button in the sidebar'],
     ],
     settings.launcher,
     (value) => apply({ launcher: value as Settings['launcher'] }),

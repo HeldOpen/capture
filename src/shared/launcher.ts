@@ -12,6 +12,8 @@ const MENU_ROOM_PX = 120;
 export class WidgetLauncher {
   readonly host = createWidgetHost();
   private readonly trigger: HTMLButtonElement;
+  /** Visible text beside the ring; only an embedded launcher has one. */
+  private readonly label: HTMLSpanElement | null = null;
   private readonly menu: HTMLElement | null = null;
   private readonly items: HTMLButtonElement[] = [];
   private readonly strings: ReturnType<typeof launcherStrings>;
@@ -68,6 +70,12 @@ export class WidgetLauncher {
     this.trigger.setAttribute('data-role', 'launcher');
     this.trigger.setAttribute('part', 'launcher');
     this.trigger.append(createRing());
+    if (this.embedded) {
+      this.label = document.createElement('span');
+      this.label.setAttribute('part', 'label');
+      this.trigger.append(this.label);
+      this.trigger.toggleAttribute('data-labelled', true);
+    }
     this.trigger.addEventListener('click', () => {
       if (this.widgetOpen) {
         onClose();
@@ -183,12 +191,19 @@ export class WidgetLauncher {
     }
     this.trigger.toggleAttribute('data-engaged', engaged);
     this.trigger.setAttribute('aria-expanded', String(engaged));
-    this.trigger.setAttribute('aria-label', this.triggerLabel());
+    const name = this.triggerLabel();
+    this.trigger.setAttribute('aria-label', name);
+    if (this.label) {
+      this.label.textContent = name;
+    }
   }
 
   private triggerLabel(): string {
     if (this.widgetOpen) {
       return this.strings.close;
+    }
+    if (this.embedded) {
+      return this.strings.leave;
     }
     return this.menu ? this.strings.title : this.strings[this.modes[0] ?? 'capture'];
   }

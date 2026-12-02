@@ -116,6 +116,30 @@ describe('WidgetLauncher embedded in the page', () => {
     expect(launcher.host.hasAttribute('data-embedded')).toBe(true);
   });
 
+  it('shows a visible "Leave feedback" label that is also its accessible name', () => {
+    const slot = document.createElement('nav');
+    document.body.append(slot);
+    const { launcher, trigger } = mount(['capture', 'annotation'], slot);
+    expect(trigger.querySelector('[part=label]')!.textContent).toBe('Leave feedback');
+    expect(trigger.getAttribute('aria-label')).toBe('Leave feedback');
+    launcher.update({ mode: 'capture', status: 'idle' }, true);
+    expect(trigger.querySelector('[part=label]')!.textContent).toBe('Close');
+    expect(trigger.getAttribute('aria-label')).toBe('Close');
+  });
+
+  it('labels a single-feature embedded launcher the same way', () => {
+    const slot = document.createElement('nav');
+    document.body.append(slot);
+    const { trigger } = mount(['annotation'], slot);
+    expect(trigger.querySelector('[part=label]')!.textContent).toBe('Leave feedback');
+  });
+
+  it('keeps the floating launcher a bare ring with a text-free button', () => {
+    const { trigger } = mount(['capture']);
+    expect(trigger.querySelector('[part=label]')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Report a problem');
+  });
+
   it('floats at the chosen corner when there is no container', () => {
     const { launcher } = mount(['capture']);
     expect(launcher.host.parentElement).toBe(document.body);

@@ -242,8 +242,8 @@ VITE_CAPTURE_SITE_KEY=hoc_YOUR_SITE_KEY pnpm dev
 ```
 
 The example uses `reviewer@example.com` as the reporter and submits to
-`https://app.heldopen.com`. `pnpm build:example` builds the standalone page
-into `dist-example/` without changing the library or hosted script outputs.
+`https://app.heldopen.com`. `pnpm build:playground` builds the standalone page
+into `dist-playground/` without changing the library or hosted script outputs.
 
 `pnpm check` runs typechecking, the repository-wide formatting/readability check,
 and unit tests. Complexity warnings require a separate readability review;

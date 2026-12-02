@@ -56,6 +56,8 @@ Do not enforce arbitrary function-length limits or add layers to satisfy a metri
 - `src/capture/` and `src/annotation/`: feature behavior and UI.
 - `src/shared/`: functionality genuinely used across features.
 - `src/adapters/`: framework integrations, which depend on the public widget.
+- `src/debug-probe.ts`: internal inspection seam for the playground; not public API, counts and sizes only.
+- `playground/`: dev-only dashboard, inspector and mock ingest. Never imported by `src/` or shipped in the package.
 
 Tests remain colocated. Held Open is hosted at `https://app.heldopen.com`;
 explicit origin overrides support local development.

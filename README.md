@@ -223,27 +223,29 @@ pnpm build
 pnpm check:size
 ```
 
-### Example playground
+### Playground
 
 ```sh
 pnpm dev
 ```
 
-Open **http://127.0.0.1:5173** to try the widget on a sample page. The controls
-switch between capture-only, annotation-only, and both modes. Changes to the
-widget source update through Vite.
+Open **http://127.0.0.1:5173** for a small fake dashboard with the widget
+embedded and an inspector sidebar. By default reports go to a local mock
+endpoint inside the dev server, so no Held Open account is needed.
 
-The default demo key displays the widget but cannot submit reports. To test
-sending, enable annotation on a Held Open capture site, allow
-`http://127.0.0.1:5173` in its origins, and start with its public site key:
+- **Inspector tab:** widget state, replay buffer and log counts, and every
+  upload the mock received, with its parsed payload. Controls change the enabled
+  features, reporter identity and host context, and make the mock answer slowly
+  or with 429/500 to exercise retries.
+- **Data flow tab:** what a report sends, what stays in the browser, and what is
+  redacted (`data-ho-mask`, `data-ho-block` and password fields), updated live.
 
-```sh
-VITE_CAPTURE_SITE_KEY=hoc_YOUR_SITE_KEY pnpm dev
-```
-
-The example uses `reviewer@example.com` as the reporter and submits to
-`https://app.heldopen.com`. `pnpm build:playground` builds the standalone page
-into `dist-playground/` without changing the library or hosted script outputs.
+To send to Held Open instead, switch "Send reports to" to the real backend and
+enter a site key, or start with `VITE_CAPTURE_SITE_KEY=hoc_YOUR_SITE_KEY pnpm dev`.
+Allow `http://127.0.0.1:5173` in that capture site's origins first.
+`pnpm build:playground` builds a static copy into `dist-playground/` without
+changing the library or hosted script outputs; the mock and upload log need the
+dev server, so the static copy reports them as unavailable.
 
 `pnpm check` runs typechecking, the repository-wide formatting/readability check,
 and unit tests. Complexity warnings require a separate readability review;

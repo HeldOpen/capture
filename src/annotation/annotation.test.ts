@@ -78,6 +78,11 @@ describe('annotate controller', () => {
     expect(add.mock.calls.map((call) => call[0])).toContain('click');
   });
 
+  it('exposes the toolbar as a shadow part hosts can restyle', () => {
+    start();
+    expect(toolbarRoot().querySelector('.bar')!.getAttribute('part')).toBe('toolbar');
+  });
+
   it('leaves the shared launcher usable while picking and never pins its controls', () => {
     const launcher = document.createElement('div');
     launcher.setAttribute('data-ho-widget-root', '');

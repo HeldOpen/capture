@@ -99,6 +99,7 @@ export class CaptureUi {
 
     const panel = createElement('section', 'panel');
     panel.className = 'panel';
+    panel.setAttribute('part', 'panel');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', strings.title);
     const title = document.createElement('h2');

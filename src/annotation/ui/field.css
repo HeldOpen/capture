@@ -7,11 +7,12 @@ textarea {
   resize: vertical;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg);
   color: var(--fg);
   font:
-    14px / 1.4 system-ui,
+    14px / 1.4 var(--ho-font, "IBM Plex Sans"),
+    system-ui,
     sans-serif;
   pointer-events: auto;
 }

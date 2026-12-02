@@ -139,6 +139,7 @@ export class AnnotationUi {
     toolbarStyle.textContent = toolbarCss;
     const bar = document.createElement('div');
     bar.className = 'bar';
+    bar.setAttribute('part', 'toolbar');
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', strings.toolbar);
     const pick = button('pick', strings.pick, () => this.handlers.onPick());

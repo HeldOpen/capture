@@ -1,21 +1,43 @@
+/*
+ * Held Open brand tokens (Harbor Light / Deep Harbor from the web app). Every
+ * one can be overridden from the host page with the matching --ho-* custom
+ * property on :root or any ancestor, e.g. `:root { --ho-accent: #0a6; }`.
+ */
 :host {
-  --bg: #ffffff;
-  --fg: #171717;
-  --muted: #6b6b6b;
-  --line: #d9d9d9;
-  --accent: #171717;
-  --accent-fg: #ffffff;
-  --danger: #b42318;
+  --bg: var(--ho-bg, #ffffff);
+  --surface: var(--ho-surface, #f7f9fb);
+  --fg: var(--ho-fg, #22334a);
+  --muted: var(--ho-muted, #64748b);
+  --line: var(--ho-line, #dfe6ee);
+  --accent: var(--ho-accent, #1c3d6b);
+  --accent-fg: var(--ho-accent-fg, #f5f8fb);
+  --focus: var(--ho-focus, #2ec4b6);
+  --danger: var(--ho-danger, #c0392b);
+  --success: var(--ho-success, #2f855a);
+  --radius: var(--ho-radius, 7px);
+  --shadow: var(--ho-shadow, 0 4px 18px #1c3d6b26);
+  --ring-start: var(--ho-ring-start, #2ec4b6);
+  --ring-end: var(--ho-ring-end, #1b1b6f);
+  --ring-in: var(--ho-ring-in, 0.2s);
+  --ring-out: var(--ho-ring-out, 0.3s);
+  --ring-press: var(--ho-ring-press, 0.15s);
+  --ring-in-ease: var(--ho-ring-in-ease, cubic-bezier(0.5, 1, 0.89, 1));
+  --ring-out-ease: var(--ho-ring-out-ease, cubic-bezier(0.5, 1, 0.89, 1));
+  --ring-press-ease: var(--ho-ring-press-ease, cubic-bezier(0.11, 0, 0.5, 0));
 }
 @media (prefers-color-scheme: dark) {
   :host {
-    --bg: #1c1c1c;
-    --fg: #f2f2f2;
-    --muted: #a3a3a3;
-    --line: #3a3a3a;
-    --accent: #f2f2f2;
-    --accent-fg: #171717;
-    --danger: #f97066;
+    --bg: var(--ho-bg, #152c4e);
+    --surface: var(--ho-surface, #1d3457);
+    --fg: var(--ho-fg, #e8eef6);
+    --muted: var(--ho-muted, #93a7c4);
+    --line: var(--ho-line, #2a4269);
+    --accent: var(--ho-accent, #2ec4b6);
+    --accent-fg: var(--ho-accent-fg, #0d1f38);
+    --danger: var(--ho-danger, #e0604f);
+    --success: var(--ho-success, #4cc38a);
+    --shadow: var(--ho-shadow, 0 4px 18px #0006);
+    --ring-end: var(--ho-ring-end, #8fd8d1);
   }
 }
 * {
@@ -25,15 +47,18 @@
 }
 button {
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--bg);
   padding: 6px 12px;
 }
+button:hover:not(:disabled) {
+  background: var(--surface);
+}
 button:focus-visible,
 textarea:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 button[data-variant="primary"] {

@@ -30,7 +30,7 @@ export async function parseCapture(body: Uint8Array, contentType: string): Promi
     const form = await new Request('http://mock.invalid/', {
       method: 'POST',
       headers: { 'content-type': contentType },
-      body,
+      body: new Uint8Array(body),
     }).formData();
     const summary = JSON.parse(String(form.get('summary') ?? 'null')) as {
       console: unknown[];
@@ -59,7 +59,9 @@ export async function parseCapture(body: Uint8Array, contentType: string): Promi
 }
 
 async function countReplayEvents(replay: Blob): Promise<number> {
-  const text = await new Response(replay.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const text = await new Response(
+    replay.stream().pipeThrough(new DecompressionStream('gzip')),
+  ).text();
   const events: unknown = JSON.parse(text);
   return Array.isArray(events) ? events.length : 0;
 }

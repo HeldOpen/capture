@@ -48,7 +48,10 @@ describe('parseCapture', () => {
   });
 
   it('turns a malformed body into parseError instead of throwing', async () => {
-    const parsed = await parseCapture(new TextEncoder().encode('garbage'), 'multipart/form-data; boundary=x');
+    const parsed = await parseCapture(
+      new TextEncoder().encode('garbage'),
+      'multipart/form-data; boundary=x',
+    );
     expect(parsed.parseError).toBeTruthy();
   });
 });

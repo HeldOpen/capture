@@ -190,7 +190,7 @@ custom properties on `:root` or any ancestor of the page:
 ```
 
 Also available: `--ho-bg`, `--ho-surface`, `--ho-fg`, `--ho-muted`, `--ho-line`,
-`--ho-accent-fg`, `--ho-focus`, `--ho-danger`, `--ho-success`, `--ho-radius`,
+`--ho-accent-fg`, `--ho-accent-hover`, `--ho-accent-hover-fg`, `--ho-focus`, `--ho-danger`, `--ho-success`, `--ho-radius`,
 `--ho-shadow`, `--ho-font`, `--ho-launcher-size`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
 `--ho-ring-press-ease`. For anything beyond that, style the exposed shadow parts,
 for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`, `label` (embedded only),

@@ -1,3 +1,4 @@
+import { probe, probeActive } from '../debug-probe';
 import { ingestUrl, isRetryableStatus } from '../shared/transport';
 import { SegmentBuffer } from './buffer';
 import { pickStrings, submitErrorMessage, type Strings } from './strings';
@@ -41,6 +42,8 @@ type CaptureAttempt = ReplayAttachment & {
   summary: LogSummary;
 };
 
+const PROBE_INTERVAL_MS = 500;
+
 /** Owns one person's replay, diagnostics and report draft. */
 export function createCaptureController(host: CaptureHost): CaptureController {
   let status: WidgetStatus = 'disabled';
@@ -60,6 +63,7 @@ export function createCaptureController(host: CaptureHost): CaptureController {
 
   const buffer = new SegmentBuffer<ReplayEvent>();
   const summary = new SummaryLog();
+  let probeTimer: ReturnType<typeof setTimeout> | null = null;
   const warned = new Set<string>();
 
   return { resume, suspend, open, close, destroy, setBottomOffset };
@@ -148,6 +152,30 @@ export function createCaptureController(host: CaptureHost): CaptureController {
     buffer.release();
     buffer.clear();
     summary.clear();
+    if (probeTimer) {
+      clearTimeout(probeTimer);
+      probeTimer = null;
+    }
+    reportProbe();
+  }
+
+  /** Recorder events are frequent and stats walk the buffer, so report at most twice a second. */
+  function scheduleProbe(): void {
+    if (probeTimer || !probeActive()) {
+      return;
+    }
+    probeTimer = setTimeout(() => {
+      probeTimer = null;
+      reportProbe();
+    }, PROBE_INTERVAL_MS);
+  }
+
+  function reportProbe(): void {
+    if (!probeActive()) {
+      return;
+    }
+    probe({ topic: 'buffer', ...buffer.stats() });
+    probe({ topic: 'summary', ...summary.counts() });
   }
 
   async function start(): Promise<void> {
@@ -162,9 +190,18 @@ export function createCaptureController(host: CaptureHost): CaptureController {
       const uploadUrl = new URL(ingestUrl(baseUrl, siteKey)).href;
       try {
         recorder = startRecorder({
-          onEvent: (event, isCheckout) => buffer.push(event, isCheckout),
-          onConsole: (level, message, atMs) => summary.addConsole(level, message, atMs),
-          onNetwork: (event, atMs) => summary.addRequest(event, atMs),
+          onEvent: (event, isCheckout) => {
+            buffer.push(event, isCheckout);
+            scheduleProbe();
+          },
+          onConsole: (level, message, atMs) => {
+            summary.addConsole(level, message, atMs);
+            scheduleProbe();
+          },
+          onNetwork: (event, atMs) => {
+            summary.addRequest(event, atMs);
+            scheduleProbe();
+          },
           // The widget's own upload must not show up in the customer's report.
           ignoreUrl: (url) => {
             try {

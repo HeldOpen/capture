@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { type MockEntry, parseCapture } from './parse';
 
@@ -13,54 +13,67 @@ export function mockIngest(): Plugin {
   let config: MockConfig = { latencyMs: 0, status: 201 };
   let counter = 0;
 
+  async function record(siteKey: string, req: IncomingMessage): Promise<MockEntry> {
+    const body = await readBody(req);
+    if (config.latencyMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, config.latencyMs));
+    }
+    counter += 1;
+    const entry: MockEntry = {
+      id: `mock-${counter}`,
+      at: Date.now(),
+      siteKey,
+      status: config.status,
+      ...(await parseCapture(body, req.headers['content-type'] ?? '')),
+    };
+    entries.push(entry);
+    if (entries.length > MAX_ENTRIES) {
+      entries.shift();
+    }
+    return entry;
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse, path: string) {
+    const json = (status: number, value: unknown) => {
+      res.statusCode = status;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(value));
+    };
+    const ingest = INGEST_PATH.exec(path);
+    const target = ingest && req.method === 'POST' ? 'POST ingest' : `${req.method} ${path}`;
+
+    switch (target) {
+      case 'GET /mock/__log':
+        return json(200, { entries, config });
+      case 'DELETE /mock/__log':
+        entries.length = 0;
+        return json(200, { entries });
+      case 'POST /mock/__config':
+        config = JSON.parse(new TextDecoder().decode(await readBody(req)));
+        return json(200, { config });
+      case 'POST ingest': {
+        const entry = await record(decodeURIComponent(ingest![1]!), req);
+        // The real endpoint answers 201 with the capture id; anything else is a fault we were asked to inject.
+        return json(
+          entry.status,
+          entry.status === 201 ? { captureId: entry.id } : { error: 'mock fault' },
+        );
+      }
+      default:
+        return json(404, { error: 'not a mock route' });
+    }
+  }
+
   return {
     name: 'heldopen-mock-ingest',
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+      server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]!;
-        if (!path.startsWith('/mock/')) {
-          return next();
+        if (path.startsWith('/mock/')) {
+          void route(req, res, path);
+        } else {
+          next();
         }
-        const json = (status: number, value: unknown) => {
-          res.statusCode = status;
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify(value));
-        };
-
-        if (path === '/mock/__log' && req.method === 'GET') {
-          return json(200, { entries, config });
-        }
-        if (path === '/mock/__log' && req.method === 'DELETE') {
-          entries.length = 0;
-          return json(200, { entries });
-        }
-        if (path === '/mock/__config' && req.method === 'POST') {
-          config = JSON.parse(new TextDecoder().decode(await readBody(req)));
-          return json(200, { config });
-        }
-
-        const ingest = INGEST_PATH.exec(path);
-        if (ingest && req.method === 'POST') {
-          const body = await readBody(req);
-          if (config.latencyMs > 0) {
-            await new Promise((resolve) => setTimeout(resolve, config.latencyMs));
-          }
-          counter += 1;
-          const entry: MockEntry = {
-            id: `mock-${counter}`,
-            at: Date.now(),
-            siteKey: decodeURIComponent(ingest[1]!),
-            status: config.status,
-            ...(await parseCapture(body, req.headers['content-type'] ?? '')),
-          };
-          entries.push(entry);
-          if (entries.length > MAX_ENTRIES) {
-            entries.shift();
-          }
-          return config.status === 201 ? json(201, { captureId: entry.id }) : json(config.status, { error: 'mock fault' });
-        }
-
-        json(404, { error: 'not a mock route' });
       });
     },
   };

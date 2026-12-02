@@ -5,10 +5,10 @@ import css from './launcher.css?inline';
 
 const idle: WidgetState = { mode: null, status: 'idle' };
 
-function mount(modes: readonly WidgetMode[]) {
+function mount(modes: readonly WidgetMode[], container: Element | null = null) {
   const onOpen = vi.fn();
   const onClose = vi.fn();
-  const launcher = new WidgetLauncher('bottom-left', modes, 'en', onOpen, onClose);
+  const launcher = new WidgetLauncher('bottom-left', modes, 'en', onOpen, onClose, container);
   const root = launcher.host.shadowRoot!;
   return {
     launcher,
@@ -103,6 +103,37 @@ describe('WidgetLauncher with two features', () => {
     expect(trigger.hasAttribute('data-engaged')).toBe(false);
     launcher.update({ mode: 'capture', status: 'idle' }, true);
     expect(trigger.hasAttribute('data-engaged')).toBe(true);
+  });
+});
+
+describe('WidgetLauncher embedded in the page', () => {
+  it('renders inline inside the container instead of floating over the page', () => {
+    const slot = document.createElement('nav');
+    document.body.append(slot);
+    const { launcher } = mount(['capture'], slot);
+    expect(launcher.host.parentElement).toBe(slot);
+    expect(launcher.host.style.position).not.toBe('fixed');
+    expect(launcher.host.hasAttribute('data-embedded')).toBe(true);
+  });
+
+  it('floats at the chosen corner when there is no container', () => {
+    const { launcher } = mount(['capture']);
+    expect(launcher.host.parentElement).toBe(document.body);
+    expect(launcher.host.style.position).toBe('fixed');
+    expect(launcher.host.hasAttribute('data-embedded')).toBe(false);
+  });
+
+  it('opens its menu downward when there is room below and upward when there is not', () => {
+    const { launcher, trigger, menu } = mount(['capture', 'annotation']);
+    const rect = (bottom: number) =>
+      vi.spyOn(launcher.host, 'getBoundingClientRect').mockReturnValue({ bottom } as DOMRect);
+    rect(100);
+    trigger.click();
+    expect(menu!.getAttribute('data-side')).toBe('below');
+    trigger.click();
+    rect(window.innerHeight);
+    trigger.click();
+    expect(menu!.getAttribute('data-side')).toBe('above');
   });
 });
 

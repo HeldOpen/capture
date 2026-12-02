@@ -209,6 +209,7 @@ async function mountSession(session: WidgetSession): Promise<void> {
         document.documentElement.lang || navigator.language,
         open,
         close,
+        findLauncherContainer(session.options.launcherContainer),
       );
     }
     session.mounted = true;
@@ -394,9 +395,24 @@ function updateLauncher(): void {
   positionFeatures();
 }
 
+/** Feature UI sits above a floating launcher; an embedded one is not in the corner. */
 function featureOffset(): number {
   const launcher = activeSession?.launcher;
-  return launcher ? Math.ceil(launcher.host.getBoundingClientRect().height) + 32 : 16;
+  if (!launcher || launcher.embedded) {
+    return 16;
+  }
+  return Math.ceil(launcher.host.getBoundingClientRect().height) + 32;
+}
+
+function findLauncherContainer(target: string | HTMLElement | null): Element | null {
+  if (typeof target !== 'string') {
+    return target;
+  }
+  const container = document.querySelector(target);
+  if (!container) {
+    warn(`launcherContainer ${target} matched nothing; showing the floating launcher`);
+  }
+  return container;
 }
 
 function positionFeatures(): void {

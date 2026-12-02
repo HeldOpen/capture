@@ -10,3 +10,6 @@ export const maskProps = { [MASK_ATTR]: '' } as const;
 
 /** Attribute on the widget's own shadow host; never recorded, never screenshotted. */
 export const ROOT_ATTR = 'data-ho-capture-root';
+
+/** Attribute on the launcher's shadow host; like ROOT_ATTR hosts it is never recorded. */
+export const WIDGET_ROOT_ATTR = 'data-ho-widget-root';

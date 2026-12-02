@@ -23,7 +23,9 @@ export type {
   WidgetUser,
 } from '../../types';
 
-export type WidgetProviderProps = WidgetOptions & {
+export type WidgetProviderProps = Omit<WidgetOptions, 'launcherContainer'> & {
+  /** A selector, not an element: provider options are compared and re-applied as JSON. */
+  launcherContainer?: string;
   /** null/undefined stops the widget and discards the previous person's data. */
   user: WidgetUser | null | undefined;
   context?: Record<string, string>;
@@ -56,6 +58,7 @@ export function WidgetProvider({
   initialMode,
   position,
   launcher,
+  launcherContainer,
   capture,
   annotation,
 }: WidgetProviderProps) {
@@ -84,6 +87,7 @@ export function WidgetProvider({
     initialMode,
     position,
     launcher,
+    launcherContainer,
     capture,
     annotation,
   });

@@ -1,6 +1,7 @@
 import { BLOCK_ATTR, MASK_ATTR, ROOT_ATTR } from './attrs';
 
-const TEXT_INPUT_TYPES = new Set([
+/** Input types whose value the screenshot (and the replay) never keep. */
+export const TEXT_INPUT_TYPES = new Set([
   '',
   'text',
   'password',

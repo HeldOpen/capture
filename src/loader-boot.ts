@@ -75,6 +75,7 @@ function readScriptOptions(
     initialMode: data.mode as WidgetMode | undefined,
     position: data.position === 'bottom-right' ? 'bottom-right' : 'bottom-left',
     launcher: data.launcher !== 'false',
+    launcherContainer: data.launcherContainer || undefined,
     capture: { closeOnSubmit: data.captureCloseOnSubmit === 'true' },
     annotation: {
       hotkey: data.annotationHotkey === 'false' ? false : data.annotationHotkey || undefined,

@@ -153,9 +153,25 @@ pending calls, so logging out during loading cannot restore the old person.
 
 The launcher is the Held Open ring. At rest the ring is open. Hovering or
 focusing it widens the gap, pressing it closes the ring, and it stays closed
-while the widget is open. With one feature enabled a click opens that feature;
+while the widget is open. The ring's left edge never moves: the gap opens and
+closes from its right edge. With one feature enabled a click opens that feature;
 with both, a click opens a small menu to choose. With `prefers-reduced-motion`
 the ring does not animate.
+
+To put the launcher inside your own page, for example in a nav bar or footer,
+give it a container instead of letting it float in the corner:
+
+```ts
+init({ siteKey: 'hoc_YOUR_SITE_KEY', launcherContainer: '#feedback' });
+// or an element: launcherContainer: document.querySelector('nav')
+```
+
+The script embed takes `data-launcher-container="#feedback"`, and the React
+provider takes `launcherContainer="#feedback"` (a selector, not an element).
+The launcher then sits inline, sized by `--ho-launcher-size` (default 56px). Its
+menu opens toward whichever side of the screen has room, and report and
+annotation panels still appear in the `position` corner. If the selector matches
+nothing, the widget warns in the console and shows the floating launcher.
 
 The widget follows your visitor's light or dark preference. To restyle it, set
 custom properties on `:root` or any ancestor of the page:
@@ -173,7 +189,7 @@ custom properties on `:root` or any ancestor of the page:
 
 Also available: `--ho-bg`, `--ho-surface`, `--ho-fg`, `--ho-muted`, `--ho-line`,
 `--ho-accent-fg`, `--ho-focus`, `--ho-danger`, `--ho-success`, `--ho-radius`,
-`--ho-shadow`, `--ho-font`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
+`--ho-shadow`, `--ho-font`, `--ho-launcher-size`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
 `--ho-ring-press-ease`. For anything beyond that, style the exposed shadow parts,
 for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`,
 `menu`, `menu-item`, `panel`, `toolbar`. To use your own trigger instead, pass
@@ -189,6 +205,7 @@ for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `rin
 | `initialMode`              | Initially selected mode; must be enabled                                    | Capture if enabled, otherwise annotation |
 | `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |
 | `launcher`                 | Show the shared floating launcher                                           | `true`                                   |
+| `launcherContainer`        | Selector or element to render the launcher inline instead of floating       | none (floating)                          |
 | `capture.closeOnSubmit`    | Close the report panel after validation, reporting its result through state | `false`                                  |
 | `annotation.hotkey`        | Toggle annotation mode; `false` disables it                                 | `Alt+Shift+A`                            |
 | `annotation.keepHashRoute` | Retain a hash-router route in pin URLs                                      | `false`                                  |
@@ -268,7 +285,13 @@ endpoint inside the dev server, so no Held Open account is needed.
   features, reporter identity and host context, and make the mock answer slowly
   or with 429/500 to exercise retries.
 - **Data flow tab:** what a report sends, what stays in the browser, and what is
-  redacted (`data-ho-mask`, `data-ho-block` and password fields), updated live.
+  redacted, updated live.
+- **Redaction layer:** a labelled overlay on the page showing what replays and
+  screenshots hide: blocked areas (`data-ho-block`, hatched red), password
+  fields (purple), other form fields (dashed amber) and text under
+  `data-ho-mask` (dotted amber). Toggle it in the Inspector tab.
+- **Launcher:** switch between the floating launcher and one embedded in the
+  dashboard sidebar.
 
 To send to Held Open instead, switch "Send reports to" to the real backend and
 enter a site key, or start with `VITE_CAPTURE_SITE_KEY=hoc_YOUR_SITE_KEY pnpm dev`.

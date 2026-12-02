@@ -135,6 +135,30 @@ describe('widget capabilities', () => {
   });
 });
 
+describe('embedded launcher', () => {
+  const options = { siteKey: 'site' };
+  it('mounts the launcher inside the container and keeps feature UI clear of the corner', async () => {
+    const slot = document.createElement('nav');
+    slot.id = 'feedback';
+    document.body.append(slot);
+    core.init({ ...options, launcherContainer: '#feedback' });
+    core.identify({ email: 'a@example.com' });
+    await flush();
+    expect(launcherHost().parentElement).toBe(slot);
+    expect(captureHost().style.bottom).toBe('16px');
+    slot.remove();
+  });
+
+  it('warns and floats the launcher when the container is missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    core.init({ ...options, launcherContainer: '#nowhere' });
+    core.identify({ email: 'a@example.com' });
+    await flush();
+    expect(launcherHost().parentElement).toBe(document.body);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('#nowhere'));
+  });
+});
+
 describe('coordinator races', () => {
   it('honors a mode change and close before the document is ready', async () => {
     const ready = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');

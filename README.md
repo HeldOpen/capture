@@ -140,6 +140,18 @@ Additional script options map to the same configuration as JavaScript:
 | `data-annotation-keep-hash="true"`                 | `annotation.keepHashRoute` |
 | `data-annotation-warn-on-leave="false"`            | `annotation.warnOnLeave`   |
 
+If you serve `capture.js` yourself instead of from Held Open, tell it where
+both things live:
+
+- `data-base-url="https://app.heldopen.com"`: the Held Open origin that
+  receives reports. Default: the script's origin.
+- `data-assets-url="https://example.com/widget"`: the folder that contains
+  `assets/` from `dist-script/`. Default: `<script origin>/capture`. On another
+  origin than the page, it must send CORS headers.
+
+Both must be absolute http(s) URLs without credentials, query or fragment, and
+`data-base-url` takes no path. An invalid or empty value stops the loader.
+
 After the loader runs, the global exposes `identify`, `setContext`, `open`,
 `close`, `destroy`, `getState`, and `subscribe`. Configuration comes from the
 script attributes. Before feature code loads, `getState()` returns a stable

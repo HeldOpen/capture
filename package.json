@@ -1,6 +1,6 @@
 {
   "name": "@heldopen/capture",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "In-page feedback capture with session replay for Held Open.",
   "license": "MIT",
   "homepage": "https://github.com/HeldOpen/capture#readme",

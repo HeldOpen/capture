@@ -37,16 +37,42 @@ export function findOwnScript(document: Document): HTMLScriptElement | null {
   return scripts.reverse().find((script) => script.dataset.site) ?? scripts[0] ?? null;
 }
 
-/** An absent attribute takes the fallback; a present but unusable one yields null. */
-function readUrlAttribute(value: string | undefined, fallback: string): URL | null {
+/** Absolute http(s) URL without credentials, query or fragment; otherwise null. */
+function parsePlainUrl(value: string): URL | null {
+  // Checked on the text: the parser repairs "https:host" and reports a bare "?" as no query.
+  if (!/^https?:\/\//i.test(value) || /[?#]/.test(value)) {
+    return null;
+  }
   try {
-    const url = new URL(value ?? fallback);
-    const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
-    const hasExtras = url.username || url.password || url.search || url.hash;
-    return isHttp && !hasExtras ? url : null;
+    const url = new URL(value);
+    return url.username || url.password ? null : url;
   } catch {
     return null;
   }
+}
+
+/** No silent fallback: a typo must not send reports to the wrong server. */
+function readServerUrls(script: HTMLScriptElement): { baseUrl: string; assetsUrl: string } | null {
+  const { baseUrl, assetsUrl } = script.dataset;
+  const { protocol, origin } = new URL(script.src);
+  const isWebScript = protocol === 'http:' || protocol === 'https:';
+  const read = (name: string, value: string | undefined, fallback: string): URL | null => {
+    if (value === undefined && !isWebScript) {
+      console.warn(`[heldopen/capture] ${name} is required: the script is not served over http(s)`);
+      return null;
+    }
+    const url = parsePlainUrl(value ?? fallback);
+    if (!url || (name === 'data-base-url' && url.pathname !== '/')) {
+      console.warn(`[heldopen/capture] invalid ${name} on the script tag`);
+      return null;
+    }
+    return url;
+  };
+  const base = read('data-base-url', baseUrl, origin);
+  const assets = base && read('data-assets-url', assetsUrl, `${origin}/capture`);
+  return base && assets
+    ? { baseUrl: base.origin, assetsUrl: assets.href.replace(/\/+$/, '') }
+    : null;
 }
 
 type LoaderOptions = WidgetOptions & { baseUrl: string; assetsUrl: string };
@@ -59,16 +85,8 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     return null;
   }
   const data = script.dataset;
-  const scriptOrigin = new URL(script.src).origin;
-  // No silent fallback: a typo must not send reports to the wrong server.
-  const base = readUrlAttribute(data.baseUrl, scriptOrigin);
-  if (!base || base.pathname !== '/') {
-    console.warn('[heldopen/capture] invalid data-base-url on the script tag');
-    return null;
-  }
-  const assets = readUrlAttribute(data.assetsUrl, `${scriptOrigin}/capture`);
-  if (!assets) {
-    console.warn('[heldopen/capture] invalid data-assets-url on the script tag');
+  const urls = readServerUrls(script);
+  if (!urls) {
     return null;
   }
   const features =
@@ -92,8 +110,7 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     return null;
   }
   return {
-    baseUrl: base.origin,
-    assetsUrl: assets.href.replace(/\/+$/, ''),
+    ...urls,
     siteKey,
     features: features as WidgetMode[] | undefined,
     initialMode: data.mode as WidgetMode | undefined,

@@ -430,6 +430,15 @@ describe('script URL overrides', () => {
       baseUrl: HOSTED,
     });
   });
+  it('asks for the attribute when a non-http script origin cannot supply it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    addScript({ 'data-site': 'hoc_1' }, 'file:///srv/capture.js');
+    boot({ window, document }, ENTRY, vi.fn());
+    expect(api()).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      '[heldopen/capture] data-base-url is required: the script is not served over http(s)',
+    );
+  });
   it.each([
     ['data-base-url', ''],
     ['data-base-url', '/relative'],
@@ -441,6 +450,10 @@ describe('script URL overrides', () => {
     ['data-assets-url', 'assets'],
     ['data-assets-url', `${ASSETS}?v=1`],
     ['data-assets-url', `${ASSETS}#x`],
+    ['data-assets-url', `${ASSETS}?`],
+    ['data-assets-url', `${ASSETS}#`],
+    ['data-base-url', `${SERVER}?`],
+    ['data-assets-url', 'https:site.example.net/widget'],
   ])('does not start when %s is %j', async (name, value) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await load({ [name]: value })).toEqual({ chunk: undefined, baseUrl: undefined });

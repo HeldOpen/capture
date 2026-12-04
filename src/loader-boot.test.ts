@@ -400,3 +400,51 @@ describe('boot', () => {
     expect(api()).toBe(first);
   });
 });
+
+describe('script URL overrides', () => {
+  async function load(attrs: Record<string, string>) {
+    addScript({ 'data-site': 'hoc_1', ...attrs });
+    const core = fakeCore();
+    const importer = vi.fn(async () => core);
+    boot({ window, document }, ENTRY, importer);
+    api()?.identify({ email: 'ada@example.com' });
+    await flush();
+    return { chunk: importer.mock.calls[0], baseUrl: core.init.mock.calls[0]?.[0].baseUrl };
+  }
+  const HOSTED = 'https://help.example.com';
+  const SERVER = 'https://desk.example.org';
+  const ASSETS = 'https://site.example.net/plugins/widget';
+
+  it('uses the script origin for both by default', async () => {
+    expect(await load({})).toEqual({ chunk: [`${HOSTED}/capture/${ENTRY}`], baseUrl: HOSTED });
+  });
+  it('overrides the API origin alone', async () => {
+    expect(await load({ 'data-base-url': `${SERVER}/` })).toEqual({
+      chunk: [`${HOSTED}/capture/${ENTRY}`],
+      baseUrl: SERVER,
+    });
+  });
+  it('overrides the asset folder alone', async () => {
+    expect(await load({ 'data-assets-url': `${ASSETS}/` })).toEqual({
+      chunk: [`${ASSETS}/${ENTRY}`],
+      baseUrl: HOSTED,
+    });
+  });
+  it.each([
+    ['data-base-url', ''],
+    ['data-base-url', '/relative'],
+    ['data-base-url', 'ftp://desk.example.org'],
+    ['data-base-url', `${SERVER}/path`],
+    ['data-base-url', `${SERVER}?a=1`],
+    ['data-base-url', 'https://user:pw@desk.example.org'],
+    ['data-assets-url', ''],
+    ['data-assets-url', 'assets'],
+    ['data-assets-url', `${ASSETS}?v=1`],
+    ['data-assets-url', `${ASSETS}#x`],
+  ])('does not start when %s is %j', async (name, value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await load({ [name]: value })).toEqual({ chunk: undefined, baseUrl: undefined });
+    expect(api()).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(`[heldopen/capture] invalid ${name} on the script tag`);
+  });
+});

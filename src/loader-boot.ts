@@ -37,17 +37,40 @@ export function findOwnScript(document: Document): HTMLScriptElement | null {
   return scripts.reverse().find((script) => script.dataset.site) ?? scripts[0] ?? null;
 }
 
+/** An absent attribute takes the fallback; a present but unusable one yields null. */
+function readUrlAttribute(value: string | undefined, fallback: string): URL | null {
+  try {
+    const url = new URL(value ?? fallback);
+    const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
+    const hasExtras = url.username || url.password || url.search || url.hash;
+    return isHttp && !hasExtras ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+type LoaderOptions = WidgetOptions & { baseUrl: string; assetsUrl: string };
+
 /** Validate the script contract before exposing the loader API. */
-function readScriptOptions(
-  script: HTMLScriptElement,
-): (WidgetOptions & { baseUrl: string }) | null {
+function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
   const siteKey = (script.dataset.site ?? '').trim();
   if (!siteKey) {
     console.warn('[heldopen/capture] missing data-site on the script tag');
     return null;
   }
-  const origin = new URL(script.src).origin;
   const data = script.dataset;
+  const scriptOrigin = new URL(script.src).origin;
+  // No silent fallback: a typo must not send reports to the wrong server.
+  const base = readUrlAttribute(data.baseUrl, scriptOrigin);
+  if (!base || base.pathname !== '/') {
+    console.warn('[heldopen/capture] invalid data-base-url on the script tag');
+    return null;
+  }
+  const assets = readUrlAttribute(data.assetsUrl, `${scriptOrigin}/capture`);
+  if (!assets) {
+    console.warn('[heldopen/capture] invalid data-assets-url on the script tag');
+    return null;
+  }
   const features =
     data.features === undefined
       ? undefined
@@ -69,7 +92,8 @@ function readScriptOptions(
     return null;
   }
   return {
-    baseUrl: origin,
+    baseUrl: base.origin,
+    assetsUrl: assets.href.replace(/\/+$/, ''),
     siteKey,
     features: features as WidgetMode[] | undefined,
     initialMode: data.mode as WidgetMode | undefined,
@@ -101,11 +125,11 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     if (loaderWindow.HeldOpenCapture?.__loader) {
       return;
     }
-    const options = readScriptOptions(script);
-    if (!options) {
+    const scriptOptions = readScriptOptions(script);
+    if (!scriptOptions) {
       return;
     }
-    const origin = options.baseUrl;
+    const { assetsUrl, ...options } = scriptOptions;
     const stubQueue = loaderWindow.HeldOpenCapture?.q;
     const stubCalls: QueuedCall[] = Array.isArray(stubQueue) ? [...stubQueue] : [];
     const pendingCalls: QueuedCall[] = [];
@@ -150,7 +174,7 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
       importPending = true;
       // Promise.resolve also isolates a synchronous importer failure from the host.
       Promise.resolve()
-        .then(() => importer(`${origin}/capture/${entry}`))
+        .then(() => importer(`${assetsUrl}/${entry}`))
         .then((importedCore) => {
           importPending = false;
           loadedCore = importedCore;

@@ -37,17 +37,58 @@ export function findOwnScript(document: Document): HTMLScriptElement | null {
   return scripts.reverse().find((script) => script.dataset.site) ?? scripts[0] ?? null;
 }
 
+/** Absolute http(s) URL without credentials, query or fragment; otherwise null. */
+function parsePlainUrl(value: string): URL | null {
+  // Checked on the text: the parser repairs "https:host" and reports a bare "?" as no query.
+  if (!/^https?:\/\//i.test(value) || /[?#]/.test(value)) {
+    return null;
+  }
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? null : url;
+  } catch {
+    return null;
+  }
+}
+
+/** No silent fallback: a typo must not send reports to the wrong server. */
+function readServerUrls(script: HTMLScriptElement): { baseUrl: string; assetsUrl: string } | null {
+  const { baseUrl, assetsUrl } = script.dataset;
+  const { protocol, origin } = new URL(script.src);
+  const isWebScript = protocol === 'http:' || protocol === 'https:';
+  const read = (name: string, value: string | undefined, fallback: string): URL | null => {
+    if (value === undefined && !isWebScript) {
+      console.warn(`[heldopen/capture] ${name} is required: the script is not served over http(s)`);
+      return null;
+    }
+    const url = parsePlainUrl(value ?? fallback);
+    if (!url || (name === 'data-base-url' && url.pathname !== '/')) {
+      console.warn(`[heldopen/capture] invalid ${name} on the script tag`);
+      return null;
+    }
+    return url;
+  };
+  const base = read('data-base-url', baseUrl, origin);
+  const assets = base && read('data-assets-url', assetsUrl, `${origin}/capture`);
+  return base && assets
+    ? { baseUrl: base.origin, assetsUrl: assets.href.replace(/\/+$/, '') }
+    : null;
+}
+
+type LoaderOptions = WidgetOptions & { baseUrl: string; assetsUrl: string };
+
 /** Validate the script contract before exposing the loader API. */
-function readScriptOptions(
-  script: HTMLScriptElement,
-): (WidgetOptions & { baseUrl: string }) | null {
+function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
   const siteKey = (script.dataset.site ?? '').trim();
   if (!siteKey) {
     console.warn('[heldopen/capture] missing data-site on the script tag');
     return null;
   }
-  const origin = new URL(script.src).origin;
   const data = script.dataset;
+  const urls = readServerUrls(script);
+  if (!urls) {
+    return null;
+  }
   const features =
     data.features === undefined
       ? undefined
@@ -69,7 +110,7 @@ function readScriptOptions(
     return null;
   }
   return {
-    baseUrl: origin,
+    ...urls,
     siteKey,
     features: features as WidgetMode[] | undefined,
     initialMode: data.mode as WidgetMode | undefined,
@@ -101,11 +142,11 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     if (loaderWindow.HeldOpenCapture?.__loader) {
       return;
     }
-    const options = readScriptOptions(script);
-    if (!options) {
+    const scriptOptions = readScriptOptions(script);
+    if (!scriptOptions) {
       return;
     }
-    const origin = options.baseUrl;
+    const { assetsUrl, ...options } = scriptOptions;
     const stubQueue = loaderWindow.HeldOpenCapture?.q;
     const stubCalls: QueuedCall[] = Array.isArray(stubQueue) ? [...stubQueue] : [];
     const pendingCalls: QueuedCall[] = [];
@@ -150,7 +191,7 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
       importPending = true;
       // Promise.resolve also isolates a synchronous importer failure from the host.
       Promise.resolve()
-        .then(() => importer(`${origin}/capture/${entry}`))
+        .then(() => importer(`${assetsUrl}/${entry}`))
         .then((importedCore) => {
           importPending = false;
           loadedCore = importedCore;

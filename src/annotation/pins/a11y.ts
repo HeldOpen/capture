@@ -1,4 +1,4 @@
-import { isField, visibleText } from './dom';
+import { isBlocked, isField, visibleText } from './dom';
 
 const MAX_NAME = 200;
 const normalizeName = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
@@ -93,7 +93,8 @@ export function accessibleName(element: Element): string {
       labelledBy
         .split(/\s+/)
         .map((id) => document.getElementById(id))
-        .filter((labelElement): labelElement is HTMLElement => labelElement !== null)
+        // A reference can reach into a blocked area from outside it.
+        .filter((target): target is HTMLElement => target !== null && !isBlocked(target))
         .map((labelElement) => visibleText(labelElement, MAX_NAME))
         .join(' '),
     );
@@ -114,7 +115,7 @@ export function accessibleName(element: Element): string {
         )
       : undefined;
     const label = forLabel ?? element.closest('label');
-    const text = label ? normalizeName(visibleText(label, MAX_NAME)) : '';
+    const text = label && !isBlocked(label) ? normalizeName(visibleText(label, MAX_NAME)) : '';
     if (text) {
       return text;
     }

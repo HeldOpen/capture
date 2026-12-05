@@ -52,3 +52,14 @@ describe('accessibleName', () => {
     expect(accessibleName($('#ce'))).toBe('');
   });
 });
+
+describe('labels inside a blocked area', () => {
+  it('never supply the name of an element outside it', () => {
+    document.body.innerHTML = `
+      <div data-ho-block><span id="secret">Draft title</span><label for="f">Private label</label></div>
+      <button id="b" aria-labelledby="secret">Save</button>
+      <input id="f" placeholder="Search">`;
+    expect(accessibleName($('#b'))).toBe('Save');
+    expect(accessibleName($('#f'))).toBe('Search');
+  });
+});

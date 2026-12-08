@@ -69,17 +69,55 @@ describe('watching a chat', () => {
     watch.stop.abort();
   });
 
-  it('doubles the delay up to a cap and starts over after a frame', async () => {
-    const failures = Array.from({ length: 7 }, () => ({ error: down() }));
-    const watch = setup([...failures, { frames: [heartbeat], error: down() }]);
+  it('doubles the delay up to a cap, also past the first heartbeat', async () => {
+    // The server's first heartbeat precedes its database reads: it proves little.
+    const failures = Array.from({ length: 7 }, () => ({ frames: [heartbeat], error: down() }));
+    const watch = setup(failures);
     let attempts = 1;
-    for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000, 1_000]) {
+    for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]) {
       await wait(delay - 1);
       expect(watch.cursors).toHaveLength(attempts);
       await wait(1);
       expect(watch.cursors).toHaveLength(++attempts);
     }
     watch.stop.abort();
+  });
+
+  it('starts the delay over after a stream that stayed up', async () => {
+    const watch = setup([
+      { error: down() },
+      { error: down() },
+      { frames: [heartbeat], hang: true },
+    ]);
+    await wait(3_000);
+    expect(watch.cursors).toHaveLength(3);
+    // Silent for a minute, so dropped.
+    await wait(60_000);
+    await wait(1_000);
+    expect(watch.cursors).toHaveLength(4);
+    watch.stop.abort();
+  });
+
+  // A deleted site or a foreign origin is refused without CORS headers: the
+  // browser shows a network error, the same as for a server that is down.
+  const unreachable = () => Array.from({ length: 40 }, () => ({ error: down() }));
+
+  it('gives up on a server not reached for ten minutes', async () => {
+    const watch = setup(unreachable());
+    await wait(9 * 60_000);
+    expect(watch.refused).not.toHaveBeenCalled();
+    await wait(2 * 60_000);
+    expect(watch.refused).toHaveBeenCalledWith(undefined);
+    await watch.done;
+  });
+
+  it('keeps trying while the browser is offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const watch = setup(unreachable());
+    await wait(15 * 60_000);
+    expect(watch.refused).not.toHaveBeenCalled();
+    watch.stop.abort();
+    vi.restoreAllMocks();
   });
 
   it('reconnects after a minute of silence', async () => {

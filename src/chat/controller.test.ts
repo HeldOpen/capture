@@ -289,7 +289,7 @@ const pending = (extra: object = {}) => ({
 });
 
 describe('a start left unanswered by a reload', () => {
-  it.each(['CHAT_NAME_REQUIRED', 'CHAT_START_EXPIRED', 'CHAT_ORIGIN_DENIED'])(
+  it.each(['CHAT_NAME_REQUIRED', 'CHAT_START_EXPIRED', 'CHAT_MESSAGE_INVALID'])(
     'shows the form with what was typed after %s',
     async (code) => {
       store().write(pending());

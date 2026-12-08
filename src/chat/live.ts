@@ -264,8 +264,8 @@ export class LiveChat {
     }
   }
 
-  private async refused(code: string, token: string | undefined): Promise<void> {
-    if (SWITCHED_OFF.includes(code)) {
+  private async refused(code: string | undefined, token: string | undefined): Promise<void> {
+    if (SWITCHED_OFF.includes(code ?? '')) {
       this.finish();
       return;
     }

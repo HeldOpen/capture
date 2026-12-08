@@ -189,6 +189,24 @@ describe('ending and correcting', () => {
     expect(api.endChat).toHaveBeenCalledTimes(2);
   });
 
+  it('shows a chat another tab already ended as ended', async () => {
+    await running();
+    store().clear();
+    await click('end');
+    expect(api.endChat).not.toHaveBeenCalled();
+    expect($('status').textContent).toBe('This chat has ended.');
+  });
+
+  it('survives the chat being ended elsewhere while ending it', async () => {
+    await running();
+    api.endChat.mockImplementationOnce(async () => {
+      store().clear();
+      throw refusal('CHAT_SESSION_INVALID');
+    });
+    await click('end');
+    expect($('status').textContent).toBe('This chat has ended.');
+  });
+
   it('drops the error once ending works', async () => {
     await running();
     api.endChat.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));

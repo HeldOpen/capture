@@ -339,8 +339,16 @@ export function createChatController(config: {
   async function end(): Promise<void> {
     const ending = live;
     const chat = store.read();
-    if (!ending || chat?.clientChatId !== ending.chatId) {
-      attach();
+    if (!ending) {
+      return;
+    }
+    if (chat?.clientChatId !== ending.chatId) {
+      // Another tab replaced this chat, or ended it.
+      if (runningChat()) {
+        attach();
+      } else {
+        ending.finish();
+      }
       return;
     }
     notice = {};
@@ -350,7 +358,8 @@ export function createChatController(config: {
     } catch (error) {
       const code = errorCode(error);
       // Another tab renewed the token meanwhile: ask again with that one.
-      if (code === 'CHAT_SESSION_INVALID' && store.read()?.token !== chat.token) {
+      const token = store.read()?.token;
+      if (code === 'CHAT_SESSION_INVALID' && token && token !== chat.token) {
         return end();
       }
       if (!code || !ALREADY_OVER.includes(code)) {

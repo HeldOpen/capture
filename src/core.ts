@@ -68,8 +68,6 @@ export function init(input: WidgetOptions): void {
   unidentifiedContext = {};
   if (reporter) {
     reporter.context = {};
-  }
-  if (reporter) {
     claimStoredChat();
   } else if (loggedOutBeforeInit && storedChat()?.isOwned()) {
     storedChat()!.forget();

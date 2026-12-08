@@ -48,12 +48,15 @@ export class LiveChat {
     private readonly store: ChatStore,
     private readonly view: LiveView,
   ) {
-    this.chatId = store.read()!.clientChatId;
-    this.activity = reportActivity(
-      client,
-      () => view.isOpen(),
-      () => view.state().lastSeq,
-    );
+    const chat = store.read()!;
+    this.chatId = chat.clientChatId;
+    this.activity = reportActivity(client, {
+      tabsKey: store.key,
+      isOpen: () => view.isOpen(),
+      latestShown: () => view.state().lastSeq,
+      readBefore: BigInt(chat.seenSeq ?? 0),
+      onRead: (seq) => this.remember(seq),
+    });
   }
 
   connect(): void {
@@ -80,12 +83,8 @@ export class LiveChat {
     return true;
   }
 
-  /** The panel is open: what it shows now counts as read. */
+  /** What an open panel on a visible page shows counts as read. */
   seen(): void {
-    const chat = this.mine();
-    if (this.view.isOpen() && chat) {
-      this.store.write({ ...chat, seenSeq: Number(this.view.state().lastSeq) });
-    }
     this.activity.shown();
   }
 
@@ -101,6 +100,13 @@ export class LiveChat {
   private mine() {
     const chat = this.store.read();
     return chat?.clientChatId === this.chatId ? chat : null;
+  }
+
+  private remember(seq: bigint): void {
+    const chat = this.mine();
+    if (chat) {
+      this.store.write({ ...chat, seenSeq: Number(seq) });
+    }
   }
 
   private follow(): void {
@@ -127,7 +133,7 @@ export class LiveChat {
     if (!this.connected) {
       this.connected = true;
       this.confirmStart();
-      this.activity.resend();
+      this.activity.reconnected();
       this.flush();
     }
     if (event.event.case === 'ended') {

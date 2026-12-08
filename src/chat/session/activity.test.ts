@@ -12,12 +12,22 @@ const show = (state: DocumentVisibilityState) => {
   visibility = state;
   document.dispatchEvent(new Event('visibilitychange'));
 };
-const start = () =>
-  reportActivity(
-    client,
-    () => open,
-    () => latest,
-  );
+const onRead = vi.fn();
+const start = (readBefore = 0n) =>
+  reportActivity(client, {
+    tabsKey: 'ho-chat:site',
+    isOpen: () => open,
+    latestShown: () => latest,
+    readBefore,
+    onRead,
+  });
+/** What a second tab's reports look like from here: it is the other one that is looked at. */
+const inBackgroundTab = (run: () => void) => {
+  const before = visibility;
+  visibility = 'hidden';
+  run();
+  visibility = before;
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -30,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe('acks', () => {
@@ -60,6 +71,63 @@ describe('acks', () => {
   });
 });
 
+describe('a read reply whose ack failed', () => {
+  beforeEach(() => {
+    ackMessages.mockRejectedValueOnce(new Error('offline'));
+  });
+
+  it('is acked on reconnect, even with the panel closed since', async () => {
+    const activity = start();
+    activity.shown();
+    open = false;
+    await vi.advanceTimersByTimeAsync(0);
+    activity.reconnected();
+    expect(ackMessages).toHaveBeenCalledTimes(2);
+    expect(ackMessages).toHaveBeenLastCalledWith({ seq: 2n });
+    activity.stop();
+  });
+
+  it('is acked again while the stream stays up', async () => {
+    const activity = start();
+    activity.shown();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(ackMessages).toHaveBeenCalledTimes(2);
+    activity.stop();
+  });
+
+  it('is acked by the next page load', () => {
+    ackMessages.mockReset().mockResolvedValue({});
+    open = false;
+    const activity = start(7n);
+    activity.reconnected();
+    expect(ackMessages).toHaveBeenCalledWith({ seq: 7n });
+    activity.stop();
+  });
+});
+
+describe('several tabs', () => {
+  it('lets no hidden or idle tab override the one being used', () => {
+    const active = start();
+    let background!: ReturnType<typeof start>;
+    inBackgroundTab(() => {
+      background = start();
+      background.reconnected();
+    });
+    expect(report).not.toHaveBeenCalled();
+    active.stop();
+    inBackgroundTab(() => background.reconnected());
+    expect(report).toHaveBeenLastCalledWith({ pageVisible: false, idle: false });
+    background.stop();
+  });
+
+  it('reports hidden once the last tab in use is left', () => {
+    const activity = start();
+    show('hidden');
+    expect(report).toHaveBeenLastCalledWith({ pageVisible: false, idle: false });
+    activity.stop();
+  });
+});
+
 describe('presence reports', () => {
   it('reports only changes, and once more on request', () => {
     const activity = start();
@@ -73,7 +141,7 @@ describe('presence reports', () => {
     expect(report).toHaveBeenLastCalledWith({ pageVisible: false, idle: false });
     show('hidden');
     expect(report).toHaveBeenCalledTimes(3);
-    activity.resend();
+    activity.reconnected();
     expect(report).toHaveBeenCalledTimes(4);
     activity.stop();
   });

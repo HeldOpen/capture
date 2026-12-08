@@ -83,7 +83,6 @@ export class ChatUi {
     const changed = state.view !== this.view;
     this.view = state.view;
 
-    // Revealed first: new lines can only be scrolled to in a visible log.
     this.log.root.hidden = !IN_CHAT.includes(state.view) && state.view !== 'ended';
     this.log.show(state.lines);
     this.showForm(state.view, fields, notice);

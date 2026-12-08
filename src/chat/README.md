@@ -14,6 +14,6 @@ The visitor side of live chat, loaded only when the `chat` feature is enabled.
 
 ## Size
 
-`scripts/check-size.mjs` allows the chat chunk 45 KB gzipped. The Connect and
+`scripts/check-size.mjs` allows the chat chunk 46 KB gzipped. The Connect and
 protobuf runtime with the generated contract measured 33.1 KB on its own; with
-the state, panel, strings and tab coordination the whole feature measures 44.7 KB.
+the state, panel, strings and tab coordination the whole feature measures 45.3 KB.

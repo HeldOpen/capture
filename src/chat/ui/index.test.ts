@@ -87,6 +87,28 @@ describe('messages', () => {
   });
 });
 
+describe('bubbles', () => {
+  const at = (minutes: number, from: Line['from'], seq: number): Line => ({
+    ...line(seq, 'hi', from),
+    at: new Date(minutes * 60_000),
+  });
+  const marks = (name: string) => [...$('log').children].map((node) => node.hasAttribute(name));
+
+  it('groups one sender until the other answers or a pause, and times each pause', () => {
+    const lines = [at(0, 'agent', 1), at(1, 'agent', 2), at(2, 'visitor', 3), at(9, 'visitor', 4)];
+    render({ view: 'live', lines });
+    expect(marks('data-first')).toEqual([true, false, true, true]);
+    expect(marks('data-last')).toEqual([false, true, true, true]);
+    expect(marks('data-time')).toEqual([true, false, false, true]);
+  });
+
+  it('moves the tail to the newest bubble of a group', () => {
+    render({ view: 'live', lines: [at(0, 'agent', 1)] });
+    render({ view: 'live', lines: [at(0, 'agent', 1), at(1, 'agent', 2)] });
+    expect(marks('data-last')).toEqual([false, true]);
+  });
+});
+
 describe('composer', () => {
   const type = (text: string) => {
     const composer = $<HTMLTextAreaElement>('composer');
@@ -111,6 +133,17 @@ describe('composer', () => {
     press(composer, 'Enter', { isComposing: true });
     press(composer, 'Enter', { keyCode: 229 });
     expect(handlers.onSend).not.toHaveBeenCalled();
+  });
+
+  it('is one line until the text needs more, and again after sending', () => {
+    render({ view: 'live' });
+    const composer = $<HTMLTextAreaElement>('composer');
+    Object.defineProperty(composer, 'scrollHeight', { get: () => 66 });
+    expect(composer.rows).toBe(1);
+    type('two\nlines').dispatchEvent(new Event('input'));
+    expect(composer.style.height).toBe('66px');
+    press(composer, 'Enter');
+    expect(composer.style.height).toBe('');
   });
 
   it('keeps a draft across renders and reopening', () => {

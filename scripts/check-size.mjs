@@ -74,8 +74,8 @@ if (!scriptEntry) {
   for (const [key, label, budget] of [
     [CAPTURE_KEY, 'capture', 25 * KB],
     [ANNOTATION_KEY, 'annotation', 25 * KB],
-    // The Connect and protobuf runtime is most of this one.
-    [CHAT_KEY, 'chat', 45 * KB],
+    // The Connect and protobuf runtime is most of this one; the rest is the message bubbles.
+    [CHAT_KEY, 'chat', 46 * KB],
   ]) {
     const feature = manifest[key];
     if (!feature) {

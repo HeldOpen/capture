@@ -147,7 +147,7 @@ export class ChatUi {
   forgetInput(): void {
     this.form.root.reset();
     this.followup.reset();
-    this.draft.value = '';
+    this.clearDraft();
   }
 
   setBottomOffset(px: number): void {
@@ -225,11 +225,14 @@ export class ChatUi {
 
   private buildComposer(): void {
     this.draft.maxLength = MAX_MESSAGE_LENGTH;
-    this.draft.rows = 2;
+    this.draft.rows = 1;
+    this.draft.placeholder = this.strings.message;
     this.draft.setAttribute('aria-label', this.strings.message);
-    const send = button('send', this.strings.send, () => this.send());
+    const send = button('send', '↑', () => this.send());
+    send.setAttribute('aria-label', this.strings.send);
     send.setAttribute('data-variant', 'primary');
     this.composer.append(this.draft, send);
+    this.draft.addEventListener('input', () => this.growDraft());
     this.draft.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey && !isComposing(event)) {
         event.preventDefault();
@@ -241,8 +244,21 @@ export class ChatUi {
   private send(): void {
     const body = this.draft.value.trim();
     if (body && this.handlers.onSend(body) !== false) {
-      this.draft.value = '';
+      this.clearDraft();
     }
+  }
+
+  /** As tall as its text; the stylesheet caps it. */
+  private growDraft(): void {
+    const { style } = this.draft;
+    style.height = '';
+    const border = this.draft.offsetHeight - this.draft.clientHeight;
+    style.height = `${this.draft.scrollHeight + border}px`;
+  }
+
+  private clearDraft(): void {
+    this.draft.value = '';
+    this.draft.style.height = '';
   }
 
   private statusText(view: ChatView, notice: ChatNotice): string {

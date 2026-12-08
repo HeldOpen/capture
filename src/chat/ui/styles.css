@@ -5,7 +5,8 @@
   flex-direction: column;
   gap: 8px;
   width: min(360px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 96px));
+  max-height: min(720px, calc(100vh - 96px));
+  max-height: min(720px, calc(100dvh - 96px));
   overflow: auto;
   padding: 14px;
   border: 1px solid var(--line);
@@ -31,46 +32,80 @@ h2 {
   border: 0;
   font-size: 20px;
 }
+/* A conversation takes the height it can get; forms stay as tall as they are. */
+[data-role="panel"]:has([data-role="log"]:not([hidden])) {
+  height: 720px; /* max-height still fits it to the screen */
+}
 [data-role="log"] {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 80px;
-  max-height: 320px;
   overflow-y: auto;
 }
+/* Short conversations sit at the bottom, next to the input. */
+[data-role="line"]:first-child {
+  margin-top: auto;
+}
 [data-role="line"] {
-  max-width: 85%;
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: none;
+  padding-top: 2px;
   overflow-wrap: anywhere;
 }
-[data-role="line"][data-from="visitor"] {
-  align-self: flex-end;
-  border: 1px solid var(--line);
-  background: var(--bg);
+[data-role="line"][data-first] {
+  padding-top: 8px;
 }
-[data-role="line"][data-sending] {
-  border-style: dashed;
+[data-role="line"][data-from="visitor"] {
+  align-items: flex-end;
+}
+[data-role="body"] {
+  max-width: 85%;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 18px;
+  background: var(--line);
+  white-space: pre-wrap;
+}
+[data-last] [data-role="body"] {
+  border-bottom-left-radius: 4px;
+}
+[data-from="visitor"] [data-role="body"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+[data-last][data-from="visitor"] [data-role="body"] {
+  border-radius: 18px 18px 4px;
+}
+[data-sending] {
+  opacity: 0.6;
 }
 [data-role="not-sent"] {
   font-size: 12px;
   color: var(--danger);
 }
-[data-role="who"] {
-  font-size: 12px;
-  font-weight: 600;
-}
+[data-role="who"],
 [data-role="time"] {
-  margin-left: 8px;
   font-size: 12px;
   color: var(--muted);
 }
-[data-role="body"] {
-  margin: 0;
-  white-space: pre-wrap;
+[data-role="who"] {
+  margin: 0 12px 2px;
+}
+[data-role="time"] {
+  align-self: center;
+  margin-bottom: 4px;
+}
+/* Still read aloud; the side and colour of a bubble say it to the eye. */
+[data-from="visitor"] [data-role="who"],
+:not([data-first]) > [data-role="who"] {
+  position: absolute;
+  clip-path: inset(50%);
+}
+:not([data-time]) > [data-role="time"] {
+  display: none;
 }
 [data-role="status"],
 [data-role="typing"] {
@@ -115,6 +150,21 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: flex-end;
+}
+[data-role="composer"] {
+  min-height: 44px;
+  max-height: 112px; /* about four lines, then it scrolls */
+  padding: 11px 14px;
+  border-radius: 22px;
+  resize: none;
+}
+[data-role="send"] {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
 }
 [data-variant="primary"],
 [data-role="followup-send"],

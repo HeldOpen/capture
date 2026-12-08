@@ -2,6 +2,18 @@ import type { Line } from '../session/state';
 import { element } from './elements';
 import type { ChatStrings } from './strings';
 
+/** A pause this long starts a new group of bubbles, under its own time. */
+const PAUSE_MS = 5 * 60_000;
+
+const paused = (before: Line | undefined, after: Line) =>
+  !before || after.at.getTime() - before.at.getTime() >= PAUSE_MS;
+
+const grouped = (before: Line | undefined, after: Line | undefined) =>
+  after !== undefined &&
+  before?.from === after.from &&
+  before.name === after.name &&
+  !paused(before, after);
+
 /**
  * The transcript, a polite live region. A line keeps its node for life, so only
  * new lines are announced.
@@ -30,6 +42,9 @@ export class MessageLog {
       if (line.failed && !node.querySelector('[data-role=not-sent]')) {
         node.append(element('span', 'not-sent', this.strings.notSent));
       }
+      node.toggleAttribute('data-time', paused(lines[index - 1], line));
+      node.toggleAttribute('data-first', !grouped(lines[index - 1], line));
+      node.toggleAttribute('data-last', !grouped(line, lines[index + 1]));
       this.nodes.set(key, node);
       previous.delete(key);
       if (this.root.children[index] !== node) {
@@ -57,7 +72,7 @@ export class MessageLog {
     const time = element('time', 'time');
     time.dateTime = line.at.toISOString();
     time.textContent = line.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    node.append(who, time, element('p', 'body', line.body));
+    node.append(time, who, element('p', 'body', line.body));
     return node;
   }
 }

@@ -7,6 +7,8 @@ The visitor side of live chat, loaded only when the `chat` feature is enabled.
 - `api/`: the Connect client and error codes. `api/gen/` is generated from
   `proto/` with `pnpm gen`; never edit either by hand.
 - `session/`: chat state, the stored session, the live stream and activity reports.
+  `session/tabs/` keeps the tabs of a site from working against each other.
+- `testing.ts`: the controller with a scripted server, for the `controller*.test.ts`.
 - `ui/`: the panel.
 - `offline.ts`: "leave a message" through the capture endpoint.
 

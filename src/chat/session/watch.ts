@@ -25,47 +25,81 @@ export async function watchChat(
   onRefused: (code: string | undefined) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  let delay = RETRY_MIN_MS;
-  let unreachableSince: number | undefined;
+  const nextDelay = reconnectDelays();
   while (!signal.aborted) {
-    const attempt = abortOnSilence(signal);
-    let openedAt: number | undefined;
-    let code: string | undefined;
-    try {
-      const stream = client.watch({ afterSeq: afterSeq() }, { signal: attempt.signal });
-      for await (const { event } of stream) {
-        attempt.heard();
-        openedAt ??= Date.now();
-        unreachableSince = undefined;
-        apply({ kind: 'watch', event });
-        if (event.case === 'ended') {
-          return;
-        }
-      }
-    } catch (error) {
-      code = errorCode(error);
-      if (!signal.aborted && code && FINAL_CODES.includes(code)) {
-        onRefused(code);
-        return;
-      }
-    } finally {
-      attempt.done();
+    const { ended, openedAt, code } = await connectOnce(client, afterSeq(), apply, signal);
+    if (ended) {
+      return;
+    }
+    if (!signal.aborted && code && FINAL_CODES.includes(code)) {
+      onRefused(code);
+      return;
     }
     if (signal.aborted) {
       return;
     }
-    if (openedAt !== undefined && Date.now() - openedAt >= PROVEN_AFTER_MS) {
-      delay = RETRY_MIN_MS;
-    }
-    unreachableSince = code || !navigator.onLine ? undefined : (unreachableSince ?? Date.now());
-    if (unreachableSince !== undefined && Date.now() - unreachableSince >= UNREACHABLE_AFTER_MS) {
+    const delay = nextDelay(openedAt, code);
+    if (delay === null) {
       onRefused(undefined);
       return;
     }
     apply({ kind: 'lost' });
     await pause(delay, signal);
-    delay = Math.min(delay * 2, RETRY_MAX_MS);
   }
+}
+
+/**
+ * One connection, from request to drop: whether the chat ended, when the first
+ * frame came and what the server refused with.
+ */
+async function connectOnce(
+  client: ChatClient,
+  afterSeq: bigint,
+  apply: (event: ChatEvent) => void,
+  signal: AbortSignal,
+): Promise<{ ended?: true; openedAt?: number; code?: string }> {
+  const attempt = abortOnSilence(signal);
+  let openedAt: number | undefined;
+  try {
+    const stream = client.watch({ afterSeq }, { signal: attempt.signal });
+    for await (const { event } of stream) {
+      attempt.heard();
+      openedAt ??= Date.now();
+      apply({ kind: 'watch', event });
+      if (event.case === 'ended') {
+        return { ended: true };
+      }
+    }
+    return { openedAt };
+  } catch (error) {
+    return { openedAt, code: errorCode(error) };
+  } finally {
+    attempt.done();
+  }
+}
+
+/**
+ * How long to wait after each dropped connection, null to give up. `openedAt` is
+ * when its first frame came, `code` what the server said.
+ */
+function reconnectDelays() {
+  let delay = RETRY_MIN_MS;
+  let unreachableSince: number | undefined;
+  return (openedAt: number | undefined, code: string | undefined): number | null => {
+    const now = Date.now();
+    if (openedAt !== undefined && now - openedAt >= PROVEN_AFTER_MS) {
+      delay = RETRY_MIN_MS;
+    }
+    // Only silence counts: an answer, or a browser that knows it is offline, starts over.
+    const silent = openedAt === undefined && !code && navigator.onLine;
+    unreachableSince = silent ? (unreachableSince ?? now) : undefined;
+    if (unreachableSince !== undefined && now - unreachableSince >= UNREACHABLE_AFTER_MS) {
+      return null;
+    }
+    const current = delay;
+    delay = Math.min(delay * 2, RETRY_MAX_MS);
+    return current;
+  };
 }
 
 /** A signal for one connection: aborts with the caller's, or after too long without a frame. */

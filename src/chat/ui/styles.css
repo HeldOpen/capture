@@ -1,0 +1,119 @@
+@import "../../shared/ui/base.css";
+
+[data-role="panel"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 96px));
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-role="close"] {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  font-size: 20px;
+}
+[data-role="log"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 80px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+[data-role="line"] {
+  max-width: 85%;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+[data-role="line"][data-from="visitor"] {
+  align-self: flex-end;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+[data-role="line"][data-sending] {
+  border-style: dashed;
+}
+[data-role="who"] {
+  font-size: 12px;
+  font-weight: 600;
+}
+[data-role="time"] {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+[data-role="body"] {
+  margin: 0;
+  white-space: pre-wrap;
+}
+[data-role="status"],
+[data-role="typing"] {
+  margin: 0;
+  color: var(--muted);
+}
+[data-role="status"]:empty,
+[data-role="typing"]:empty,
+.error:empty {
+  position: absolute;
+}
+[data-role="status"][data-error],
+.error {
+  color: var(--danger);
+}
+form,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+form {
+  gap: 10px;
+}
+input,
+textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  resize: vertical;
+}
+[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+[data-role="message-field"] {
+  min-height: 80px;
+}
+[data-role="composer-row"] {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+[data-variant="primary"],
+[data-role="followup-send"],
+[data-role="retry"] {
+  min-height: 44px;
+}

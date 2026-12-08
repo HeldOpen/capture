@@ -2,6 +2,7 @@ import type { AnnotationController } from './annotation/annotation';
 import { clearAnnotationStorage } from './annotation/storage';
 import type { CaptureController } from './capture/controller';
 import { resolveWidgetOptions, type ResolvedWidgetOptions } from './options';
+import { isEmail } from './shared/email';
 import { matchesHotkey, parseHotkey } from './shared/hotkey';
 import { WidgetLauncher } from './shared/launcher';
 import type { WidgetMode, WidgetOptions, WidgetState, WidgetStatus, WidgetUser } from './types';
@@ -70,7 +71,7 @@ export function identify(user: WidgetUser | null): void {
   }
 
   const email = user && typeof user.email === 'string' ? user.email.trim() : '';
-  if (!/^\S+@\S+$/.test(email)) {
+  if (!isEmail(email)) {
     warn('identify(): a valid email is required.');
     return;
   }

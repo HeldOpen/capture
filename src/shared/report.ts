@@ -1,6 +1,6 @@
 import type { WidgetUser } from '../types';
-import type { LogSummary } from '../shared/summary';
-import { contextJson, ingestUrl, px } from '../shared/transport';
+import type { LogSummary } from './summary';
+import { contextJson, ingestUrl, px } from './transport';
 
 export const MAX_REPLAY_BYTES = 20 * 1024 * 1024;
 

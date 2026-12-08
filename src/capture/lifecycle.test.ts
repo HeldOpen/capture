@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./recorder', () => ({ startRecorder: mocks.startRecorder }));
 vi.mock('./screenshot', () => ({ captureScreenshot: mocks.captureScreenshot }));
-vi.mock('./transport', async (original) => ({
-  ...(await original<typeof import('./transport')>()),
+vi.mock('../shared/report', async (original) => ({
+  ...(await original<typeof import('../shared/report')>()),
   submitCapture: mocks.submitCapture,
 }));
 vi.mock('../shared/transport', async (original) => ({

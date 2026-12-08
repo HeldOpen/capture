@@ -1,5 +1,5 @@
 import { gzipJson } from '../shared/transport';
-import { MAX_REPLAY_BYTES } from './transport';
+import { MAX_REPLAY_BYTES } from '../shared/report';
 import type { ReplayEvent } from './types';
 
 export type ReplayAttachment = {

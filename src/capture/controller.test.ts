@@ -15,8 +15,8 @@ vi.mock('./screenshot', async (orig) => ({
   captureScreenshot: vi.fn(async () => null),
 }));
 const gzipJson = vi.fn(async (_events: unknown) => new Blob(['gz']));
-vi.mock('./transport', async (orig) => ({
-  ...(await orig<typeof import('./transport')>()),
+vi.mock('../shared/report', async (orig) => ({
+  ...(await orig<typeof import('../shared/report')>()),
   submitCapture,
 }));
 
@@ -244,7 +244,7 @@ describe('submitting', () => {
   });
 
   it('drops the oldest segment once when the replay is too large, then sends without one if it still is', async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     const huge = { size: MAX_REPLAY_BYTES + 1 } as Blob;
     submitCapture.mockResolvedValue({ ok: true, captureId: 'c1' });
     core.init(options);
@@ -267,7 +267,7 @@ describe('submitting', () => {
   });
 
   it('sends the note without a replay when even the retry is too large', async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     const huge = { size: MAX_REPLAY_BYTES + 1 } as Blob;
     gzipJson.mockResolvedValue(huge);
     submitCapture.mockResolvedValue({ ok: true, captureId: 'c1' });
@@ -390,7 +390,7 @@ describe('optimistic submit', () => {
   });
 
   it('still shows the reproduction-could-not-attach validation error instead of closing the panel', async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     gzipJson.mockResolvedValue({ size: MAX_REPLAY_BYTES + 1 } as Blob);
     try {
       core.init(optimisticOptions);
@@ -434,7 +434,7 @@ describe('optimistic submit', () => {
 
 describe('replay size cap and fallbacks', () => {
   const tooBig = async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     return { size: MAX_REPLAY_BYTES + 1 } as Blob;
   };
   const submitNote = async (note = 'x') => {
@@ -951,7 +951,7 @@ describe('empty-note dead ends', () => {
   });
 
   it('does not POST an empty note when the reproduction alone is too large; asks for a note', async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     gzipJson.mockResolvedValue({ size: MAX_REPLAY_BYTES + 1 } as Blob);
     try {
       core.init(options);
@@ -1005,7 +1005,7 @@ describe('empty-note dead ends', () => {
 
 describe('buffer hygiene', () => {
   it('never mutates the live buffer while trimming an oversize replay, and bounds the passes', async () => {
-    const { MAX_REPLAY_BYTES } = await import('./transport');
+    const { MAX_REPLAY_BYTES } = await import('../shared/report');
     const huge = { size: MAX_REPLAY_BYTES + 1 } as Blob;
     submitCapture.mockResolvedValue({ ok: false, status: 500 });
     core.init(options);

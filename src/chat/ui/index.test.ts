@@ -279,3 +279,35 @@ describe('panel', () => {
     expect(document.activeElement).toBe(opener);
   });
 });
+
+describe('the newest message', () => {
+  /** As in a browser: a hidden element cannot be scrolled. */
+  const scrollable = () => {
+    let top = 0;
+    Object.defineProperties($('log'), {
+      scrollHeight: { get: () => 500 },
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => {
+          top = shown($('log')) ? value : top;
+        },
+      },
+    });
+    return () => top;
+  };
+
+  it('is in view when the panel opens', () => {
+    ui.setOpen(false);
+    const top = scrollable();
+    render({ view: 'live', lines: [line(1, 'latest')] });
+    ui.setOpen(true);
+    expect(top()).toBe(500);
+  });
+
+  it('is in view when the transcript appears', () => {
+    render({ view: 'loading' });
+    const top = scrollable();
+    render({ view: 'live', lines: [line(1, 'latest')] });
+    expect(top()).toBe(500);
+  });
+});

@@ -83,12 +83,13 @@ export class ChatUi {
     const changed = state.view !== this.view;
     this.view = state.view;
 
+    // Revealed first: new lines can only be scrolled to in a visible log.
+    this.log.root.hidden = !IN_CHAT.includes(state.view) && state.view !== 'ended';
     this.log.show(state.lines);
     this.showForm(state.view, fields, notice);
     this.showChatControls(state, notice);
     this.status.textContent = notice.error ?? this.statusText(state.view, notice);
     this.status.toggleAttribute('data-error', Boolean(notice.error) || state.view === 'error');
-    this.log.root.hidden = !IN_CHAT.includes(state.view) && state.view !== 'ended';
     this.retry.hidden = state.view !== 'error';
     this.newChat.hidden = state.view !== 'ended' && !(state.view === 'offline' && notice.sent);
     // Only follow focus that was ours and lost its place; never take it from the page.
@@ -128,6 +129,7 @@ export class ChatUi {
     if (open) {
       this.returnFocus = document.activeElement;
       this.panel.hidden = false;
+      this.log.scrollToNewest();
       this.focusView();
       return;
     }

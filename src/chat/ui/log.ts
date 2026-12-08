@@ -40,8 +40,13 @@ export class MessageLog {
       node.remove();
     }
     if (added) {
-      this.root.scrollTop = this.root.scrollHeight;
+      this.scrollToNewest();
     }
+  }
+
+  /** Does nothing while hidden, so whoever reveals the log calls it again. */
+  scrollToNewest(): void {
+    this.root.scrollTop = this.root.scrollHeight;
   }
 
   private build(line: Line): HTMLElement {

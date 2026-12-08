@@ -18,6 +18,7 @@ import {
   streamSignal,
   tokenInUse,
   useController,
+  visible,
 } from './testing';
 
 useController();
@@ -187,6 +188,19 @@ describe('another tab acting while this one waits for the server', () => {
     store().write(written);
     await answer();
     expect(store().read()?.clientChatId).toBe(written.clientChatId);
+  });
+
+  it('stays on a chat picked up while the form was loading', async () => {
+    const answer = holdConfig();
+    controller.resume();
+    controller.open();
+    store().write({ ...newChat(), token: 'second' });
+    controller.identify({ email: 'a@b.co' });
+    push(heartbeat());
+    await settle();
+    expect(visible('composer')).toBe(true);
+    await answer();
+    expect(visible('composer')).toBe(true);
   });
 
   it('keeps the unsent request when destroyed while the form loads', async () => {

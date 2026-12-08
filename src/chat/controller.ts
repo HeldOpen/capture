@@ -231,7 +231,8 @@ export function createChatController(config: {
     show('loading');
     try {
       const { enabled, available } = await loadFields();
-      if (destroyed) {
+      // A chat picked up while waiting replaces the form.
+      if (destroyed || live) {
         return;
       }
       if (previous?.start) {

@@ -9,5 +9,5 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/loader.ts", "src/script-entry.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/testing.ts", "src/loader.ts", "src/script-entry.ts"]
 }

@@ -1,0 +1,71 @@
+import type { ChatClient } from '../api/client';
+import { errorCode } from '../api/errors';
+import type { ChatMessage } from '../api/gen/heldopen/v1/chat_pb';
+import { singleFlight } from './single-flight';
+import type { ChatStore, StoredChat } from './storage';
+
+// Only the newest token of a chat works, so one StartChat runs at a time.
+const oneStart = singleFlight<ChatStore, ChatMessage>();
+/** Chat ids already restarted because their token was refused. */
+const restarted = new Set<string>();
+
+/** Persists the request, then sends it. `chat.start` must be set. */
+export function startChat(
+  client: ChatClient,
+  store: ChatStore,
+  chat: StoredChat,
+): Promise<ChatMessage> {
+  return oneStart(store, () => sendStart(client, store, chat));
+}
+
+async function sendStart(
+  client: ChatClient,
+  store: ChatStore,
+  chat: StoredChat,
+): Promise<ChatMessage> {
+  const start = chat.start!;
+  store.write(chat);
+  try {
+    const response = await client.startChat({ clientChatId: chat.clientChatId, ...start });
+    const current = store.read();
+    // Logged out or ended while waiting: the answer must not bring the chat back.
+    if (current?.clientChatId !== chat.clientChatId) {
+      throw new Error('chat was discarded while starting');
+    }
+    store.write({ ...current, token: response.token, hasEmail: start.email !== '' });
+    return response.message!;
+  } catch (error) {
+    if (errorCode(error) === 'CHAT_START_EXPIRED' && store.read()) {
+      store.write({ ...chat, clientChatId: crypto.randomUUID(), token: undefined });
+    }
+    throw error;
+  }
+}
+
+/**
+ * The server refused `refused`. True once a usable token is stored: another
+ * tab's, or one from repeating a still-unconfirmed start. False clears the chat.
+ */
+export async function recoverToken(
+  client: ChatClient,
+  store: ChatStore,
+  refused: string | undefined,
+): Promise<boolean> {
+  const chat = store.read();
+  if (chat?.token && chat.token !== refused) {
+    return true;
+  }
+  if (chat?.start && !restarted.has(chat.clientChatId)) {
+    try {
+      await startChat(client, store, chat);
+      restarted.add(chat.clientChatId);
+      return true;
+    } catch (error) {
+      if (errorCode(error) !== 'CHAT_START_EXPIRED') {
+        throw error;
+      }
+    }
+  }
+  store.clear();
+  return false;
+}

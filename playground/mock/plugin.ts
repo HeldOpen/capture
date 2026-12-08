@@ -1,17 +1,20 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { mockChat } from './chat';
 import { type MockEntry, parseCapture } from './parse';
 
 export type MockConfig = { latencyMs: number; status: 201 | 429 | 500 };
 
 const MAX_ENTRIES = 50;
 const INGEST_PATH = /^\/mock\/capture\/v1\/([^/?]+)/;
+const CHAT_PATH = '/mock/chat/v1/';
 
 /** Stands in for app.heldopen.com so the playground works with no account. State lives only as long as the dev server. */
 export function mockIngest(): Plugin {
   const entries: MockEntry[] = [];
   let config: MockConfig = { latencyMs: 0, status: 201 };
   let counter = 0;
+  const chat = mockChat();
 
   async function record(siteKey: string, req: IncomingMessage): Promise<MockEntry> {
     const body = await readBody(req);
@@ -69,7 +72,9 @@ export function mockIngest(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]!;
-        if (path.startsWith('/mock/')) {
+        if (path.startsWith(CHAT_PATH)) {
+          void forward(req, res, chat);
+        } else if (path.startsWith('/mock/')) {
           void route(req, res, path);
         } else {
           next();
@@ -77,6 +82,32 @@ export function mockIngest(): Plugin {
       });
     },
   };
+}
+
+/** Adapts the Node request to the web handler, streaming the answer until the browser leaves. */
+async function forward(
+  req: IncomingMessage,
+  res: ServerResponse,
+  handler: (request: Request) => Promise<Response>,
+) {
+  const gone = new AbortController();
+  res.on('close', () => gone.abort());
+  const body = (await readBody(req)) as BodyInit;
+  const request = new Request(`http://mock${req.url}`, {
+    method: 'POST',
+    body,
+    signal: gone.signal,
+  });
+  const response = await handler(request);
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  try {
+    for await (const chunk of response.body!) {
+      res.write(chunk);
+    }
+    res.end();
+  } catch {
+    // The browser closed the stream.
+  }
 }
 
 async function readBody(req: IncomingMessage): Promise<Uint8Array> {

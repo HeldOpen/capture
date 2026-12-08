@@ -2,7 +2,7 @@ import type { WidgetMode } from '../../src/types';
 
 /** What the playground is currently asking the widget to be. */
 export type Settings = {
-  features: 'both' | WidgetMode;
+  features: 'both' | 'all' | WidgetMode;
   backend: 'mock' | 'real';
   realSiteKey: string;
   launcher: 'floating' | 'embedded';
@@ -13,6 +13,9 @@ export type Settings = {
 export const MOCK_SITE_KEY = 'hoc_playground';
 
 export function featureList(features: Settings['features']): WidgetMode[] {
+  if (features === 'all') {
+    return ['capture', 'annotation', 'chat'];
+  }
   return features === 'both' ? ['capture', 'annotation'] : [features];
 }
 

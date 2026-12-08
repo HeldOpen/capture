@@ -44,7 +44,8 @@ async function sendStart(
     throw new Error('chat was discarded while starting');
   }
   try {
-    const response = await client.startChat({ clientChatId: chat.clientChatId, ...start });
+    const { at: _, ...request } = start;
+    const response = await client.startChat({ clientChatId: chat.clientChatId, ...request });
     // The answer must not bring a discarded chat back.
     if (discarded()) {
       throw new Error('chat was discarded while starting');

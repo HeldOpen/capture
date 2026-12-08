@@ -5,7 +5,14 @@ import { chatStorage, newChat } from './storage';
 import { stubTabLocks } from './tabs/testing';
 import { message, refusal } from './testing';
 
-const start = { name: '', email: 'a@b.c', message: 'help', clientMessageId: 'm', pageUrl: 'p' };
+const start = {
+  name: '',
+  email: 'a@b.c',
+  message: 'help',
+  clientMessageId: 'm',
+  pageUrl: 'p',
+  at: 0,
+};
 const response = (token: string) => ({ token, message: message(1, 'help', 'visitor', 'm') });
 const setup = (startRpc: (...args: never[]) => unknown) => {
   const rpc = vi.fn(startRpc);

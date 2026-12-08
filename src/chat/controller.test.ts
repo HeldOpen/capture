@@ -284,7 +284,14 @@ describe('a running chat', () => {
 
 const pending = (extra: object = {}) => ({
   ...newChat(),
-  start: { name: 'Sam', email: '', message: 'old problem', clientMessageId: 'm', pageUrl: 'p' },
+  start: {
+    name: 'Sam',
+    email: '',
+    message: 'old problem',
+    clientMessageId: 'm',
+    pageUrl: 'p',
+    at: Date.now(),
+  },
   ...extra,
 });
 
@@ -301,6 +308,15 @@ describe('a start left unanswered by a reload', () => {
       expect(store().read()).toBeNull();
     },
   );
+
+  it('is not sent once the server would no longer match it to a chat', async () => {
+    store().write(pending());
+    vi.advanceTimersByTime(121_000);
+    await open();
+    expect(api.startChat).not.toHaveBeenCalled();
+    expect($<HTMLTextAreaElement>('message-field').value).toBe('old problem');
+    expect(store().read()).toBeNull();
+  });
 
   it('offers a retry while the server is unreachable', async () => {
     store().write(pending());
@@ -465,8 +481,7 @@ describe('the streams the server allows per chat', () => {
 });
 
 describe('a chat that runs into trouble', () => {
-  const restartable = () =>
-    store().write(pending({ token: 'old', start: { ...pending().start, at: Date.now() } }));
+  const restartable = () => store().write(pending({ token: 'old' }));
   const refuseTokenOnce = () =>
     api.watch.mockImplementationOnce(async function* () {
       throw refusal('CHAT_SESSION_INVALID', Code.Unauthenticated);

@@ -12,6 +12,8 @@ import { chatStrings } from './ui/strings';
 
 /** Refusals to start that mean "nobody to chat with": offer to leave a message. */
 const NOBODY_THERE = ['CHAT_NO_AGENT', ...SWITCHED_OFF];
+/** The server matches a repeated StartChat to its chat for this long. */
+const START_RETRY_WINDOW_MS = 120_000;
 /** Refusals to end a chat that mean there is nothing left to end. */
 const ALREADY_OVER = ['CHAT_SESSION_ENDED', 'CHAT_SESSION_INVALID', ...SWITCHED_OFF];
 
@@ -141,11 +143,17 @@ export function createChatController(config: {
     const chat = store.read();
     if (chat?.token) {
       goLive();
-    } else if (chat?.start) {
+    } else if (chat?.start && Date.now() - chat.start.at < START_RETRY_WINDOW_MS) {
       void start(chat, false);
     } else {
-      void loadConfig();
+      // An older request is never sent behind the visitor's back: it returns to the form.
+      void loadConfig(chat?.start);
     }
+  }
+
+  /** Puts what an unsent request said back into the form. */
+  function refill({ name, email, message }: NonNullable<StoredChat['start']>): void {
+    fields = { ...fields!, prefill: { name, email, message } };
   }
 
   /** Forgets what is shown, without touching the stored chat. */
@@ -199,10 +207,14 @@ export function createChatController(config: {
     return response;
   }
 
-  async function loadConfig(): Promise<void> {
+  async function loadConfig(unsent?: StoredChat['start']): Promise<void> {
     show('loading');
     try {
       const { enabled, available } = await loadFields();
+      if (unsent) {
+        refill(unsent);
+        store.clear();
+      }
       show(enabled && available ? 'prechat' : 'offline');
     } catch {
       show('error');
@@ -217,7 +229,14 @@ export function createChatController(config: {
       unanswered.start?.message === message
         ? unanswered.start.clientMessageId
         : crypto.randomUUID();
-    const start = { name, email, message, clientMessageId, pageUrl: location.href };
+    const start = {
+      name,
+      email,
+      message,
+      clientMessageId,
+      pageUrl: location.href,
+      at: Date.now(),
+    };
     return { ...unanswered, start, introduced: user?.email };
   }
 
@@ -260,8 +279,7 @@ export function createChatController(config: {
     }
     if (!fromForm) {
       // After a reload nothing is typed yet: bring back what the refused request said.
-      const { name, email, message } = chat.start!;
-      fields = { ...fields, prefill: { name, email, message } };
+      refill(chat.start!);
     }
     showRefusal(code);
   }

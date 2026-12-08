@@ -12,6 +12,8 @@ export type StoredChat = {
     message: string;
     clientMessageId: string;
     pageUrl: string;
+    /** When the visitor sent it. */
+    at: number;
   };
   outbox: { clientId: string; body: string }[];
   /** Last message the visitor had the panel open for; newer ones are unread. */

@@ -14,6 +14,8 @@ export type StoredChat = {
     pageUrl: string;
   };
   outbox: { clientId: string; body: string }[];
+  /** Last message the visitor had the panel open for; newer ones are unread. */
+  seenSeq?: number;
 };
 
 export type ChatStore = ReturnType<typeof chatStorage>;
@@ -46,6 +48,10 @@ export function chatStorage(siteKey: string, owner: () => string | undefined) {
       const stored = access(() => localStorage.getItem(key));
       const chat = parse(blocked ? memory : (stored ?? null));
       return chat && (!chat.owner || chat.owner === owner()) ? chat : null;
+    },
+    /** Whether the stored chat is an identified person's, whoever is asking. */
+    isOwned(): boolean {
+      return Boolean(parse(access(() => localStorage.getItem(key)) ?? memory)?.owner);
     },
     write(chat: StoredChat): void {
       memory = JSON.stringify({ ...chat, owner: owner() });

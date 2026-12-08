@@ -1,4 +1,5 @@
 import { clearAnnotationStorage } from './annotation/storage';
+import { chatStorage } from './chat/session/storage';
 import { resolveWidgetOptions, type ResolvedWidgetOptions } from './options';
 import { isEmail } from './shared/email';
 import { matchesHotkey, parseHotkey } from './shared/hotkey';
@@ -18,11 +19,15 @@ type Feature = {
   suspend(): void;
   setBottomOffset(px: number): void;
   destroy(): void;
+  /** Chat only: the visitor became known while it was running. */
+  identify?(user: WidgetUser): void;
 };
 
 type WidgetSession = {
   options: ResolvedWidgetOptions;
-  reporter: Reporter;
+  /** Null for an anonymous visitor, who is offered chat alone. */
+  reporter: Reporter | null;
+  unread: boolean;
   mounted: boolean;
   isOpen: boolean;
   launcher: WidgetLauncher | null;
@@ -70,9 +75,7 @@ export function identify(user: WidgetUser | null): void {
     return;
   }
   if (user === null) {
-    stopSession();
-    reporter = null;
-    unidentifiedContext = {};
+    forgetReporter();
     return;
   }
 
@@ -88,11 +91,47 @@ export function identify(user: WidgetUser | null): void {
     const context = reporter ? {} : unidentifiedContext;
     if (reporter) {
       stopSession();
+      storedChat()?.clear();
     }
     reporter = { user: { email, name }, context };
     unidentifiedContext = {};
+    claimStoredChat();
+  }
+  if (activeSession && !activeSession.reporter) {
+    identifySession(activeSession, reporter);
   }
   startSession();
+}
+
+/** Logout. An anonymous visitor's chat survives pages that announce "nobody" on every load. */
+function forgetReporter(): void {
+  const chat = storedChat();
+  const loggedOut = reporter !== null;
+  if (loggedOut) {
+    stopSession();
+  }
+  if (loggedOut || chat?.isOwned()) {
+    chat?.clear();
+  }
+  reporter = null;
+  unidentifiedContext = {};
+  startSession();
+}
+
+const storedChat = () =>
+  configuration?.features.includes('chat')
+    ? chatStorage(configuration.siteKey, () => reporter?.user.email)
+    : null;
+
+/** A new reporter takes over an anonymous chat and never sees another person's. */
+function claimStoredChat(): void {
+  const store = storedChat();
+  const chat = store?.read();
+  if (chat) {
+    store!.write(chat);
+  } else if (store?.isOwned()) {
+    store.clear();
+  }
 }
 
 export function setContext(context: Record<string, string>): void {
@@ -119,7 +158,7 @@ export function open(
   mode: WidgetMode = state.mode ?? configuration?.initialMode ?? 'capture',
 ): void {
   const session = activeSession;
-  if (!session || !session.options.features.includes(mode) || state.status === 'submitting') {
+  if (!session || !availableModes(session).includes(mode) || state.status === 'submitting') {
     return;
   }
 
@@ -145,6 +184,11 @@ export function close(): void {
     session.features[state.mode]?.close();
   }
   publishState(state.mode, 'idle');
+  // Chat is a detour: go back to recording the last minute.
+  if (state.mode === 'chat' && preferredMode(session) === 'capture') {
+    publishState('capture', 'idle');
+    void showSelectedMode(session);
+  }
 }
 
 export function destroy(): void {
@@ -168,30 +212,61 @@ export function subscribe(listener: (state: WidgetState) => void): () => void {
   };
 }
 
+function availableModes(session: WidgetSession): WidgetMode[] {
+  return session.options.features.filter((mode) => session.reporter || mode === 'chat');
+}
+
+function preferredMode(session: WidgetSession): WidgetMode {
+  const modes = availableModes(session);
+  if (
+    modes.includes('annotation') &&
+    new URLSearchParams(location.search).get('ho-annotation') === '1'
+  ) {
+    return 'annotation';
+  }
+  return modes.includes(session.options.initialMode) ? session.options.initialMode : modes[0]!;
+}
+
+function selectPreferredMode(session: WidgetSession): void {
+  const mode = preferredMode(session);
+  session.isOpen = mode === 'annotation';
+  publishState(mode, 'idle');
+}
+
+/** An anonymous session gains its reporter in place, so an open chat stays open. */
+function identifySession(session: WidgetSession, next: Reporter): void {
+  session.reporter = next;
+  session.features.chat?.identify?.(next.user);
+  if (session.mounted) {
+    createLauncher(session);
+  }
+  if (session.isOpen) {
+    updateLauncher();
+    return;
+  }
+  selectPreferredMode(session);
+  resumeStoredChat(session);
+  void showSelectedMode(session);
+}
+
 function startSession(): void {
-  if (activeSession || !configuration || !reporter) {
+  if (activeSession || !configuration || (!reporter && !configuration.features.includes('chat'))) {
     return;
   }
 
-  let mode = configuration.initialMode;
-  if (
-    configuration.features.includes('annotation') &&
-    new URLSearchParams(location.search).get('ho-annotation') === '1'
-  ) {
-    mode = 'annotation';
-  }
   const session: WidgetSession = {
     options: configuration,
     reporter,
+    unread: false,
     mounted: false,
-    isOpen: mode === 'annotation',
+    isOpen: false,
     launcher: null,
     hotkeyListener: null,
     features: {},
     loads: {},
   };
   activeSession = session;
-  publishState(mode, 'idle');
+  selectPreferredMode(session);
   void mountSession(session);
 }
 
@@ -206,20 +281,12 @@ async function mountSession(session: WidgetSession): Promise<void> {
       return;
     }
 
-    if (session.options.launcher) {
-      session.launcher = new WidgetLauncher(
-        session.options.position,
-        session.options.features,
-        pageLang(),
-        open,
-        close,
-        findLauncherContainer(session.options.launcherContainer),
-      );
-    }
+    createLauncher(session);
     session.mounted = true;
     window.addEventListener('resize', positionFeatures);
     installHotkey(session);
     updateLauncher();
+    resumeStoredChat(session);
     await showSelectedMode(session);
   } catch (error) {
     warn('could not start widget', error);
@@ -227,6 +294,34 @@ async function mountSession(session: WidgetSession): Promise<void> {
       stopSession();
     }
   }
+}
+
+/** Replaces any previous launcher: identification changes what it offers. */
+function createLauncher(session: WidgetSession): void {
+  session.launcher?.destroy();
+  if (!session.options.launcher) {
+    return;
+  }
+  session.launcher = new WidgetLauncher(
+    session.options.position,
+    availableModes(session),
+    pageLang(),
+    open,
+    close,
+    findLauncherContainer(session.options.launcherContainer),
+    session.options.chat.launcher,
+  );
+  session.launcher.setUnread(session.unread);
+}
+
+/** A chat in progress loads closed, so that a reply can show as unread. */
+function resumeStoredChat(session: WidgetSession): void {
+  if (!storedChat()?.read()?.token) {
+    return;
+  }
+  load(session, 'chat')
+    .then((chat) => chat?.resume())
+    .catch((error) => warn('could not start chat', error));
 }
 
 function installHotkey(session: WidgetSession): void {
@@ -287,6 +382,7 @@ async function showSelectedMode(session: WidgetSession): Promise<void> {
 const loaders: Record<WidgetMode, (session: WidgetSession) => Promise<Feature | null>> = {
   capture: loadCapture,
   annotation: loadAnnotation,
+  chat: loadChat,
 };
 
 /** One import per feature and session; a failed or abandoned one may be tried again. */
@@ -307,6 +403,31 @@ function load(session: WidgetSession, mode: WidgetMode): Promise<Feature | null>
   return session.loads[mode];
 }
 
+async function loadChat(session: WidgetSession): Promise<Feature | null> {
+  const module = await import('./chat/controller');
+  if (activeSession !== session) {
+    return null;
+  }
+  return module.createChatController({
+    baseUrl: session.options.baseUrl,
+    siteKey: session.options.siteKey,
+    position: session.options.position,
+    bottomOffset: featureOffset(),
+    lang: pageLang(),
+    user: session.reporter?.user,
+    hostContext: () => session.reporter?.context ?? unidentifiedContext,
+    onUnread: (unread) => {
+      session.unread = unread;
+      session.launcher?.setUnread(unread);
+    },
+    onClose: () => {
+      if (activeSession === session && state.mode === 'chat') {
+        close();
+      }
+    },
+  });
+}
+
 async function loadCapture(session: WidgetSession): Promise<Feature | null> {
   const module = await import('./capture/controller');
   if (activeSession !== session) {
@@ -317,9 +438,9 @@ async function loadCapture(session: WidgetSession): Promise<Feature | null> {
     siteKey: session.options.siteKey,
     position: session.options.position,
     get user() {
-      return session.reporter.user;
+      return session.reporter!.user;
     },
-    hostContext: () => session.reporter.context,
+    hostContext: () => session.reporter!.context,
     bottomOffset: featureOffset(),
     options: session.options.capture,
     onStatus: (status) => reportStatus(session, 'capture', status),
@@ -343,9 +464,9 @@ async function loadAnnotation(session: WidgetSession): Promise<Feature | null> {
     siteKey: session.options.siteKey,
     position: session.options.position,
     get user() {
-      return session.reporter.user;
+      return session.reporter!.user;
     },
-    hostContext: () => session.reporter.context,
+    hostContext: () => session.reporter!.context,
     bottomOffset: featureOffset(),
     lang: pageLang(),
     options: session.options.annotation,

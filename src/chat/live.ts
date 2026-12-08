@@ -1,0 +1,229 @@
+import type { ChatClient } from './api/client';
+import { errorCode } from './api/errors';
+import { reportActivity } from './session/activity';
+import { flushOutbox } from './session/outbox';
+import { recoverToken } from './session/start';
+import type { ChatEvent, ChatState, Line } from './session/state';
+import type { ChatStore } from './session/storage';
+import { watchChat } from './session/watch';
+
+/** How long a visitor waits for a first answer before hearing that agents are busy. */
+const BUSY_AFTER_MS = 120_000;
+/** A send can fail while the stream stays up (rate limit), so it retries on its own. */
+const SEND_RETRY_MS = 5_000;
+/** The site or workspace switched chat off, which ends running chats. */
+const SWITCHED_OFF = ['CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
+
+/** What a running chat needs from whoever shows it. */
+export type LiveView = {
+  state(): ChatState;
+  apply(event: ChatEvent): void;
+  isOpen(): boolean;
+  /** `busy` changed. */
+  render(): void;
+  onUnread(): void;
+  onMessageRefused(): void;
+  onFailed(): void;
+};
+
+/**
+ * One started chat, from connecting until it ends: the stream, the outbox,
+ * activity reports and their timers. `stop` releases all of them.
+ */
+export class LiveChat {
+  /** No agent has answered in time. */
+  busy = false;
+  private stopped = false;
+  private connected = false;
+  private stream = new AbortController();
+  private busyTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly activity: ReturnType<typeof reportActivity>;
+
+  constructor(
+    private readonly client: ChatClient,
+    private readonly store: ChatStore,
+    private readonly view: LiveView,
+  ) {
+    this.activity = reportActivity(
+      client,
+      () => view.isOpen(),
+      () => view.state().lastSeq,
+    );
+  }
+
+  connect(): void {
+    for (const { clientId, body } of this.store.read()?.outbox ?? []) {
+      this.showPending(clientId, body);
+    }
+    this.waitForAnswer();
+    this.follow();
+    this.flush();
+  }
+
+  send(body: string): void {
+    const chat = this.store.read();
+    if (!chat?.token) {
+      return;
+    }
+    const item = { clientId: crypto.randomUUID(), body };
+    this.store.write({ ...chat, outbox: [...chat.outbox, item] });
+    this.showPending(item.clientId, body);
+    this.waitForAnswer();
+    this.flush();
+  }
+
+  /** The panel is open: what it shows now counts as read. */
+  seen(): void {
+    const chat = this.store.read();
+    if (this.view.isOpen() && chat) {
+      this.store.write({ ...chat, seenSeq: Number(this.view.state().lastSeq) });
+    }
+    this.activity.shown();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.stream.abort();
+    this.activity.stop();
+    clearTimeout(this.busyTimer);
+    clearTimeout(this.retryTimer);
+  }
+
+  private follow(): void {
+    const token = this.store.read()?.token;
+    this.stream.abort();
+    this.stream = new AbortController();
+    this.connected = false;
+    void watchChat(
+      this.client,
+      () => this.view.state().lastSeq,
+      (event) => this.received(event),
+      (code) => void this.refused(code, token),
+      this.stream.signal,
+    );
+  }
+
+  private received(event: ChatEvent): void {
+    const { lastSeq } = this.view.state();
+    this.view.apply(event);
+    if (event.kind !== 'watch') {
+      this.connected = false;
+      return;
+    }
+    if (!this.connected) {
+      this.connected = true;
+      this.confirmStart();
+      this.activity.resend();
+      this.flush();
+    }
+    if (event.event.case === 'ended') {
+      this.finish();
+    } else if (event.event.case === 'message' && event.event.value.seq > lastSeq) {
+      this.arrived(this.view.state().lines.find((line) => line.seq === this.view.state().lastSeq)!);
+    }
+  }
+
+  private arrived(line: Line): void {
+    if (line.from === 'agent') {
+      clearTimeout(this.busyTimer);
+      this.busy = false;
+      if (!this.view.isOpen() && line.seq! > BigInt(this.store.read()?.seenSeq ?? 0)) {
+        this.view.onUnread();
+      }
+      this.view.render();
+    }
+    this.waitForAnswer();
+    this.seen();
+  }
+
+  /** The stream answered with this chat's token, so StartChat need never be repeated. */
+  private confirmStart(): void {
+    const chat = this.store.read();
+    if (chat?.start) {
+      this.store.write({ ...chat, start: undefined });
+    }
+  }
+
+  private showPending(clientId: string, body: string): void {
+    if (!this.view.state().lines.some((line) => line.clientId === clientId)) {
+      const line = { clientId, from: 'visitor' as const, name: '', body, at: new Date() };
+      this.view.apply({ kind: 'queued', line: { ...line, sending: true } });
+    }
+  }
+
+  private waitForAnswer(): void {
+    const { lines } = this.view.state();
+    const first = lines.find((line) => line.from === 'visitor');
+    if (!first || lines.some((line) => line.from === 'agent')) {
+      return;
+    }
+    clearTimeout(this.busyTimer);
+    if (!this.busy) {
+      this.busyTimer = setTimeout(
+        () => {
+          this.busy = true;
+          this.view.render();
+        },
+        Math.max(0, first.at.getTime() + BUSY_AFTER_MS - Date.now()),
+      );
+    }
+  }
+
+  private flush(): void {
+    const token = this.store.read()?.token;
+    const apply = (event: ChatEvent) => {
+      this.view.apply(event);
+      if (event.kind === 'dropped') {
+        this.view.onMessageRefused();
+      }
+    };
+    clearTimeout(this.retryTimer);
+    flushOutbox(this.client, this.store, apply).catch((error) => this.sendFailed(error, token));
+  }
+
+  private sendFailed(error: unknown, token: string | undefined): void {
+    if (this.stopped) {
+      return;
+    }
+    const code = errorCode(error);
+    if (code === 'CHAT_SESSION_INVALID') {
+      void this.refused(code, token);
+    } else if (code !== 'CHAT_SESSION_ENDED') {
+      // An ended chat is left to the stream, which still delivers the last replies.
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.flush(), SEND_RETRY_MS);
+    }
+  }
+
+  private async refused(code: string, token: string | undefined): Promise<void> {
+    if (SWITCHED_OFF.includes(code)) {
+      this.finish();
+      return;
+    }
+    if (code !== 'CHAT_SESSION_INVALID') {
+      this.view.onFailed();
+      return;
+    }
+    try {
+      const recovered = await recoverToken(this.client, this.store, token);
+      if (this.stopped) {
+        return;
+      }
+      if (recovered) {
+        this.follow();
+        this.flush();
+      } else {
+        this.finish();
+      }
+    } catch {
+      this.view.onFailed();
+    }
+  }
+
+  private finish(): void {
+    this.store.clear();
+    this.stop();
+    this.view.apply({ kind: 'show', view: 'ended' });
+  }
+}

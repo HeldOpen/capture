@@ -1,0 +1,272 @@
+import { Code, ConnectError } from '@connectrpc/connect';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createChatController } from './controller';
+import { ChatFieldMode } from './api/gen/heldopen/v1/chat_pb';
+import { chatStorage, newChat } from './session/storage';
+import { frame, message, refusal } from './session/testing';
+
+const api = vi.hoisted(() => ({
+  getChatConfig: vi.fn(),
+  startChat: vi.fn(),
+  sendMessage: vi.fn(),
+  updateVisitor: vi.fn(),
+  watch: vi.fn(),
+  reportActivity: vi.fn(),
+  ackMessages: vi.fn(),
+  endChat: vi.fn(),
+}));
+vi.mock('./api/client', () => ({ createChatClient: () => api }));
+
+type Event = ReturnType<typeof frame>;
+/** The live stream, fed by the test. */
+let push: (event: Event) => void;
+let streamSignal: AbortSignal;
+async function* stream(_request: unknown, { signal }: { signal: AbortSignal }) {
+  streamSignal = signal;
+  const queue: Event[] = [];
+  let wake = () => {};
+  push = (event) => {
+    queue.push(event);
+    wake();
+  };
+  signal.addEventListener('abort', () => wake());
+  while (!signal.aborted) {
+    const event = queue.shift();
+    if (event) {
+      yield { event };
+    } else {
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+    }
+  }
+}
+const heartbeat = () => frame({ event: { case: 'heartbeat', value: {} } });
+const received = (seq: number, body: string, author: 'visitor' | 'agent') =>
+  frame({ event: { case: 'message', value: message(seq, body, author) } });
+
+const config = {
+  enabled: true,
+  available: true,
+  nameMode: ChatFieldMode.OPTIONAL,
+  emailMode: ChatFieldMode.OPTIONAL,
+};
+const onUnread = vi.fn();
+const onClose = vi.fn();
+let controller: ReturnType<typeof createChatController>;
+const create = () =>
+  createChatController({
+    baseUrl: 'https://h.example',
+    siteKey: 'site',
+    position: 'bottom-left',
+    bottomOffset: 16,
+    lang: 'en',
+    user: undefined,
+    hostContext: () => ({}),
+    onUnread,
+    onClose,
+  });
+const settle = () => vi.advanceTimersByTimeAsync(0);
+/** Lets time pass on a healthy stream. */
+const connectedFor = async (ms: number) => {
+  for (let left = ms; left > 0; left -= 25_000) {
+    await vi.advanceTimersByTimeAsync(Math.min(left, 25_000));
+    push(heartbeat());
+  }
+  await settle();
+};
+const root = () => document.querySelector('[data-ho-capture-root]')!.shadowRoot!;
+const $ = <T extends HTMLElement = HTMLElement>(role: string) =>
+  root().querySelector<T>(`[data-role=${role}]`)!;
+const visible = (role: string) => !$(role).closest('[hidden]');
+const open = async () => {
+  controller.resume();
+  controller.open();
+  await settle();
+};
+const startFromForm = async (text = 'help') => {
+  $<HTMLTextAreaElement>('message-field').value = text;
+  $('submit').click();
+  await settle();
+};
+const store = () => chatStorage('site', () => undefined);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.resetAllMocks();
+  api.getChatConfig.mockResolvedValue(config);
+  api.startChat.mockResolvedValue({ token: 't', message: message(1, 'help', 'visitor') });
+  api.watch.mockImplementation(stream);
+  for (const rpc of [api.updateVisitor, api.reportActivity, api.ackMessages, api.endChat]) {
+    rpc.mockResolvedValue({});
+  }
+  controller = create();
+});
+afterEach(() => {
+  controller.destroy();
+  localStorage.clear();
+  vi.useRealTimers();
+});
+
+describe('opening', () => {
+  it.each([{ enabled: false }, { available: false }])(
+    'offers to leave a message: %o',
+    async (c) => {
+      api.getChatConfig.mockResolvedValue({ ...config, ...c });
+      await open();
+      expect($('submit').textContent).toBe('Send message');
+    },
+  );
+
+  it('shows an error with a retry when the configuration cannot be read', async () => {
+    api.getChatConfig.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await open();
+    expect(visible('retry')).toBe(true);
+    $('retry').click();
+    await settle();
+    expect($('submit').textContent).toBe('Start chat');
+  });
+
+  it.each(['CHAT_NO_AGENT', 'CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'])(
+    'switches to the message form on %s, keeping the text',
+    async (code) => {
+      api.startChat.mockRejectedValue(refusal(code));
+      await open();
+      await startFromForm('my problem');
+      expect($('submit').textContent).toBe('Send message');
+      expect($<HTMLTextAreaElement>('message-field').value).toBe('my problem');
+      expect(store().read()).toBeNull();
+    },
+  );
+
+  it('retries a failed start with the same ids', async () => {
+    api.startChat.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await open();
+    await startFromForm();
+    expect($('status').textContent).toContain('Something went wrong');
+    $('submit').click();
+    await settle();
+    expect(api.startChat.mock.calls[1]).toEqual(api.startChat.mock.calls[0]);
+  });
+});
+
+describe('a running chat', () => {
+  const start = async () => {
+    await open();
+    await startFromForm();
+    push(heartbeat());
+    await settle();
+  };
+
+  it('follows the stream and reports presence once connected', async () => {
+    await start();
+    expect(store().read()).toMatchObject({ token: 't' });
+    expect(store().read()?.start).toBeUndefined();
+    expect(api.reportActivity).toHaveBeenCalledOnce();
+    push(received(2, 'hello', 'agent'));
+    await settle();
+    expect($('log').textContent).toContain('hello');
+    expect(api.ackMessages).toHaveBeenLastCalledWith({ seq: 2n });
+  });
+
+  it('says agents are busy after two minutes and asks for the missing email', async () => {
+    await start();
+    await connectedFor(119_000);
+    expect(visible('followup')).toBe(false);
+    await connectedFor(1_000);
+    expect($('status').textContent).toContain('busy');
+    $<HTMLInputElement>('followup-field').value = 'a@b.co';
+    $('followup-send').click();
+    await settle();
+    expect(api.updateVisitor).toHaveBeenCalledWith({ email: 'a@b.co' });
+    expect(visible('followup')).toBe(false);
+  });
+
+  it('does not ask for an email the site turned off', async () => {
+    api.getChatConfig.mockResolvedValue({ ...config, emailMode: ChatFieldMode.OFF });
+    await start();
+    await connectedFor(120_000);
+    expect($('status').textContent).toContain('busy');
+    expect(visible('followup')).toBe(false);
+  });
+
+  it('sends a message through the outbox, retrying until it goes', async () => {
+    await start();
+    api.sendMessage.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    api.sendMessage.mockImplementation(async ({ clientMessageId, body }) => ({
+      message: message(2, body, 'visitor', clientMessageId),
+    }));
+    $<HTMLTextAreaElement>('composer').value = 'more';
+    $('send').click();
+    await settle();
+    expect(store().read()?.outbox).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(store().read()?.outbox).toHaveLength(0);
+    expect($('log').textContent).toContain('more');
+  });
+
+  it('marks replies that arrive while closed as unread, once', async () => {
+    await start();
+    controller.close();
+    push(received(2, 'hello', 'agent'));
+    await settle();
+    expect(onUnread).toHaveBeenLastCalledWith(true);
+    controller.open();
+    expect(onUnread).toHaveBeenLastCalledWith(false);
+
+    controller.destroy();
+    onUnread.mockClear();
+    controller = create();
+    controller.resume();
+    await settle();
+    push(received(2, 'hello', 'agent'));
+    await settle();
+    expect(onUnread).not.toHaveBeenCalledWith(true);
+  });
+
+  it('tells the server who the visitor is when they identify', async () => {
+    await start();
+    controller.identify({ email: 'a@b.co', name: 'Ann' });
+    expect(api.updateVisitor).toHaveBeenCalledWith({ email: 'a@b.co', name: 'Ann' });
+  });
+
+  it('ends on request and starts over', async () => {
+    await start();
+    $('end').click();
+    await settle();
+    expect(api.endChat).toHaveBeenCalledOnce();
+    expect($('status').textContent).toBe('This chat has ended.');
+    expect(store().read()).toBeNull();
+    expect(streamSignal.aborted).toBe(true);
+    $('new-chat').click();
+    await settle();
+    expect($('submit').textContent).toBe('Start chat');
+    expect($('log').textContent).toBe('');
+  });
+
+  it('picks up another tab’s token when its own is refused', async () => {
+    store().write({ ...newChat(), token: 'old' });
+    api.watch.mockImplementationOnce(async function* () {
+      store().write({ ...newChat(), token: 'new' });
+      throw refusal('CHAT_SESSION_INVALID', Code.Unauthenticated);
+    });
+    await open();
+    expect(api.watch).toHaveBeenCalledTimes(2);
+    expect(api.startChat).not.toHaveBeenCalled();
+  });
+
+  it('leaves nothing running once destroyed', async () => {
+    await start();
+    controller.destroy();
+    await settle();
+    expect(streamSignal.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(document.querySelector('[data-ho-capture-root]')).toBeNull();
+  });
+
+  it('reports a close request to the widget', async () => {
+    await open();
+    $('close').click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});

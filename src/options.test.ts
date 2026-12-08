@@ -26,3 +26,20 @@ describe('launcherContainer', () => {
     }
   });
 });
+
+describe('chat options', () => {
+  it('puts chat in the menu unless a bubble is asked for', () => {
+    const resolve = (chat?: { launcher?: 'bubble' }) =>
+      resolveWidgetOptions({ siteKey: 's', features: ['chat'], chat });
+    expect(resolve()).toMatchObject({ initialMode: 'chat', chat: { launcher: 'menu' } });
+    expect(resolve({ launcher: 'bubble' }).chat.launcher).toBe('bubble');
+  });
+
+  it('refuses an unknown launcher only when chat is enabled', () => {
+    const chat = { launcher: 'tab' as 'menu' };
+    expect(() => resolveWidgetOptions({ siteKey: 's', features: ['chat'], chat })).toThrow(
+      'chat.launcher',
+    );
+    expect(() => resolveWidgetOptions({ siteKey: 's', chat })).not.toThrow();
+  });
+});

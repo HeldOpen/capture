@@ -16,7 +16,7 @@ export const message = (seq: number, body: string, author: 'visitor' | 'agent', 
     author: author === 'agent' ? ChatAuthorKind.AGENT : ChatAuthorKind.VISITOR,
     agentFirstName: author === 'agent' ? 'Ada' : '',
     clientMessageId: clientId,
-    createdAt: timestampFromDate(new Date(0)),
+    createdAt: timestampFromDate(new Date()),
   });
 
 export const frame = (event: Parameters<typeof create<typeof WatchResponseSchema>>[1]) =>

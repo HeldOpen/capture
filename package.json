@@ -17,7 +17,8 @@
   "files": [
     "dist",
     "dist-script/capture.js",
-    "dist-script/assets"
+    "dist-script/assets",
+    "proto"
   ],
   "exports": {
     ".": {

@@ -25,6 +25,8 @@ export type Line = {
   sending?: boolean;
   /** The chat ended before the server took it. */
   failed?: boolean;
+  /** Sent or received while shown, not history: its bubble pops in. */
+  fresh?: boolean;
 };
 
 export type ChatState = {
@@ -37,9 +39,10 @@ export type ChatState = {
 };
 
 export type ChatEvent =
-  | { kind: 'watch'; event: WatchResponse['event'] }
+  /** `live`: after the connection's backlog. */
+  | { kind: 'watch'; event: WatchResponse['event']; live?: boolean }
   | { kind: 'queued'; line: Line }
-  | { kind: 'sent'; message: ChatMessage }
+  | { kind: 'sent'; message: ChatMessage; fresh?: boolean }
   | { kind: 'dropped'; clientId: string }
   | { kind: 'lost' }
   | { kind: 'show'; view: ChatView };
@@ -58,11 +61,11 @@ const STREAMING: readonly ChatView[] = ['loading', 'waiting', 'live', 'reconnect
 export function reduce(state: ChatState, event: ChatEvent): ChatState {
   switch (event.kind) {
     case 'watch':
-      return applyFrame(state, event.event);
+      return applyFrame(state, event.event, event.live);
     case 'queued':
       return { ...state, lines: [...state.lines, event.line] };
     case 'sent':
-      return { ...state, lines: withLine(state.lines, toLine(event.message)) };
+      return { ...state, lines: withLine(state.lines, toLine(event.message, event.fresh)) };
     case 'dropped':
       return { ...state, lines: state.lines.filter((line) => line.clientId !== event.clientId) };
     case 'lost':
@@ -74,13 +77,13 @@ export function reduce(state: ChatState, event: ChatEvent): ChatState {
   }
 }
 
-function applyFrame(state: ChatState, event: WatchResponse['event']): ChatState {
+function applyFrame(state: ChatState, event: WatchResponse['event'], live?: boolean): ChatState {
   switch (event.case) {
     case 'message': {
       if (event.value.seq <= state.lastSeq) {
         return state;
       }
-      const line = toLine(event.value);
+      const line = toLine(event.value, live);
       return streaming({
         ...state,
         lines: withLine(state.lines, line),
@@ -135,8 +138,9 @@ function withLine(lines: Line[], line: Line): Line[] {
   return others;
 }
 
-function toLine(message: ChatMessage): Line {
+function toLine(message: ChatMessage, fresh?: boolean): Line {
   return {
+    fresh,
     seq: message.seq,
     clientId: message.clientMessageId || undefined,
     from: message.author === ChatAuthorKind.AGENT ? 'agent' : 'visitor',

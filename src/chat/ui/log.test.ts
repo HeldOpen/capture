@@ -111,3 +111,24 @@ describe('the time of a line', () => {
     );
   });
 });
+
+describe('a bubble popping in', () => {
+  const popping = () => log.root.querySelectorAll('[data-pop]').length;
+
+  it('is only a new line, and only once', () => {
+    log.show([line(1)]);
+    expect(popping()).toBe(0);
+    const pending: Line = { ...line(2), seq: undefined, clientId: 'a', fresh: true };
+    log.show([line(1), pending]);
+    expect(popping()).toBe(1);
+    log.root.querySelector('[data-pop]')!.dispatchEvent(new Event('animationend'));
+    log.show([line(1), { ...pending, seq: 2n }]);
+    expect(popping()).toBe(0);
+  });
+
+  it('is not saved up for a closed panel', () => {
+    log.root.hidden = true;
+    log.show([{ ...line(1), fresh: true }]);
+    expect(popping()).toBe(0);
+  });
+});

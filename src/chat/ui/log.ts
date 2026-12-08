@@ -110,6 +110,11 @@ export class MessageLog {
     const who = element('span', 'who');
     who.textContent = line.from === 'visitor' ? this.strings.you : line.name || this.strings.agent;
     node.append(element('time', 'time'), who, element('p', 'body', line.body));
+    // A closed panel would replay it on opening, as would an attribute left behind.
+    if (line.fresh && !this.root.closest('[hidden]')) {
+      node.setAttribute('data-pop', '');
+      node.addEventListener('animationend', () => node.removeAttribute('data-pop'));
+    }
     return node;
   }
 }

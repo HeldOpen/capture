@@ -83,7 +83,7 @@ export class LiveChat {
     }
     const item = { clientId: crypto.randomUUID(), body };
     this.store.write({ ...chat, outbox: [...chat.outbox, item] });
-    this.showPending(item.clientId, body);
+    this.showPending(item.clientId, body, true);
     this.waitForAnswer();
     this.flush();
     return true;
@@ -193,10 +193,10 @@ export class LiveChat {
     }
   }
 
-  private showPending(clientId: string, body: string): void {
+  private showPending(clientId: string, body: string, fresh?: boolean): void {
     if (!this.view.state().lines.some((line) => line.clientId === clientId)) {
       const line = { clientId, from: 'visitor' as const, name: '', body, at: new Date() };
-      this.view.apply({ kind: 'queued', line: { ...line, sending: true } });
+      this.view.apply({ kind: 'queued', line: { ...line, sending: true, fresh } });
     }
   }
 

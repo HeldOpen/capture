@@ -57,12 +57,17 @@ async function connectOnce(
 ): Promise<{ ended?: true; openedAt?: number; code?: string }> {
   const attempt = abortOnSilence(signal);
   let openedAt: number | undefined;
+  // The server's first heartbeat opens the stream, its second closes the backlog.
+  let heartbeats = 0;
   try {
     const stream = client.watch({ afterSeq }, { signal: attempt.signal });
     for await (const { event } of stream) {
       attempt.heard();
       openedAt ??= Date.now();
-      apply({ kind: 'watch', event });
+      if (event.case === 'heartbeat') {
+        heartbeats += 1;
+      }
+      apply({ kind: 'watch', event, live: heartbeats > 1 });
       if (event.case === 'ended') {
         return { ended: true };
       }

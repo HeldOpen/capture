@@ -83,6 +83,22 @@ h2 {
 [data-sending] {
   opacity: 0.6;
 }
+/* A new bubble pops out of its own side. Scaling down never moves the scroll. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pop] [data-role="body"] {
+    transform-origin: bottom left;
+    animation: pop 180ms ease-out;
+  }
+  [data-pop][data-from="visitor"] [data-role="body"] {
+    transform-origin: bottom right;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
 [data-role="not-sent"] {
   font-size: 12px;
   color: var(--danger);

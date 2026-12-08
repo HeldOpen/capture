@@ -281,8 +281,9 @@ export function createChatController(config: {
       if (destroyed) {
         return;
       }
-      apply({ kind: 'sent', message });
+      // The log shows first: a bubble does not pop in a hidden one.
       show('waiting');
+      apply({ kind: 'sent', message, fresh: fromForm });
       goLive();
     } catch (error) {
       if (!destroyed) {

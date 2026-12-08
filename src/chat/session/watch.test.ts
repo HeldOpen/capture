@@ -37,6 +37,7 @@ function setup(attempts: Attempt[]) {
   const stop = new AbortController();
   const refused = vi.fn();
   const events: string[] = [];
+  const live: boolean[] = [];
   const done = watchChat(
     client,
     () => seq,
@@ -44,12 +45,13 @@ function setup(attempts: Attempt[]) {
       events.push(event.kind === 'watch' ? String(event.event.case) : event.kind);
       if (event.kind === 'watch' && event.event.case === 'message') {
         seq = event.event.value.seq;
+        live.push(event.live === true);
       }
     },
     refused,
     stop.signal,
   );
-  return { cursors, events, refused, stop, done };
+  return { cursors, events, live, refused, stop, done };
 }
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -168,5 +170,24 @@ describe('watching a chat', () => {
     expect(watch.cursors).toHaveLength(2);
     expect(watch.refused).not.toHaveBeenCalled();
     watch.stop.abort();
+  });
+});
+
+describe('what counts as new', () => {
+  // The first heartbeat opens a connection; the second closes its backlog.
+  it('is what follows the backlog, on every connection anew', async () => {
+    const message5 = {
+      event: frame({ event: { case: 'message', value: message(5, 'y', 'agent') } }),
+    };
+    const message6 = {
+      event: frame({ event: { case: 'message', value: message(6, 'z', 'agent') } }),
+    };
+    const { live, stop } = setup([
+      { frames: [heartbeat, received, heartbeat, message5], error: down() },
+      { frames: [heartbeat, message6] },
+    ]);
+    await wait(5_000);
+    stop.abort();
+    expect(live).toEqual([false, true, false]);
   });
 });

@@ -57,8 +57,7 @@ export async function watchChat(
     if (openedAt !== undefined && Date.now() - openedAt >= PROVEN_AFTER_MS) {
       delay = RETRY_MIN_MS;
     }
-    unreachableSince =
-      code || !navigator.onLine ? undefined : (unreachableSince ?? Date.now());
+    unreachableSince = code || !navigator.onLine ? undefined : (unreachableSince ?? Date.now());
     if (unreachableSince !== undefined && Date.now() - unreachableSince >= UNREACHABLE_AFTER_MS) {
       onRefused(undefined);
       return;

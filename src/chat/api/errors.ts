@@ -8,8 +8,7 @@ export const SWITCHED_OFF = ['CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
 const TRANSIENT = ['CHAT_RATE_LIMITED', 'CHAT_UNAVAILABLE'];
 
 /** No code means the server was never reached. */
-export const isTransient = (code: string | undefined): boolean =>
-  !code || TRANSIENT.includes(code);
+export const isTransient = (code: string | undefined): boolean => !code || TRANSIENT.includes(code);
 
 /** The server's catalog code, e.g. "CHAT_NO_AGENT". */
 export function errorCode(error: unknown): string | undefined {

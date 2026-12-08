@@ -144,10 +144,7 @@ describe('two tabs starting the same chat', () => {
     );
     const otherTab = chatStorage('site', () => undefined);
     const chat = { ...newChat(), start };
-    const both = Promise.all([
-      startChat(client, store, chat),
-      startChat(client, otherTab, chat),
-    ]);
+    const both = Promise.all([startChat(client, store, chat), startChat(client, otherTab, chat)]);
     // The first answer is the slow one.
     await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
     answers[1]?.();

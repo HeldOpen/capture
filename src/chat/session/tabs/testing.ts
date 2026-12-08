@@ -41,7 +41,10 @@ export function stubTabLocks(): void {
       }
     });
   };
-  vi.stubGlobal('navigator', new Proxy(navigator, {
-    get: (target, key) => (key === 'locks' ? { request } : Reflect.get(target, key, target)),
-  }));
+  vi.stubGlobal(
+    'navigator',
+    new Proxy(navigator, {
+      get: (target, key) => (key === 'locks' ? { request } : Reflect.get(target, key, target)),
+    }),
+  );
 }

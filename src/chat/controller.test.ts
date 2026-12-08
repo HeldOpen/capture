@@ -1,3 +1,4 @@
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChatController } from './controller';
@@ -460,5 +461,85 @@ describe('the streams the server allows per chat', () => {
     await settle();
     expect(api.watch).toHaveBeenCalledTimes(3);
     expect(streamSignal.aborted).toBe(false);
+  });
+});
+
+describe('a chat that runs into trouble', () => {
+  const restartable = () =>
+    store().write(pending({ token: 'old', start: { ...pending().start, at: Date.now() } }));
+  const refuseTokenOnce = () =>
+    api.watch.mockImplementationOnce(async function* () {
+      throw refusal('CHAT_SESSION_INVALID', Code.Unauthenticated);
+    });
+
+  it('tries again when renewing the token could not reach the server', async () => {
+    restartable();
+    refuseTokenOnce();
+    api.startChat.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await open();
+    expect(visible('retry')).toBe(false);
+    expect($('status').textContent).toBe('Reconnecting…');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.startChat).toHaveBeenCalledTimes(2);
+    expect(api.watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops everything before offering a retry', async () => {
+    restartable();
+    refuseTokenOnce();
+    api.startChat.mockRejectedValue(refusal('CHAT_NAME_REQUIRED'));
+    await open();
+    expect(visible('retry')).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('waiting for a first answer', () => {
+  it('is timed by this clock, whatever the server’s says', async () => {
+    store().write({ ...newChat(), token: 't' });
+    await open();
+    const anHourAhead = new Date(Date.now() + 3_600_000);
+    const first = message(1, 'help', 'visitor');
+    first.createdAt = timestampFromDate(anHourAhead);
+    push(frame({ event: { case: 'message', value: first } }));
+    await connectedFor(120_000);
+    expect($('status').textContent).toContain('busy');
+  });
+});
+
+describe('a chat that ends with replies unread', () => {
+  const endUnread = async () => {
+    store().write({ ...newChat(), token: 't' });
+    controller.resume();
+    await settle();
+    push(received(1, 'goodbye', 'agent'));
+    push(frame({ event: { case: 'ended', value: {} } }));
+    await settle();
+  };
+
+  it('is still there on the next page, and gone once read', async () => {
+    await endUnread();
+    controller.destroy();
+    controller = create();
+    await open();
+    push(received(1, 'goodbye', 'agent'));
+    push(frame({ event: { case: 'ended', value: {} } }));
+    await settle();
+    expect($('log').textContent).toContain('goodbye');
+    expect(store().read()).toBeNull();
+  });
+
+  it('is gone once its panel is opened', async () => {
+    await endUnread();
+    controller.open();
+    expect($('log').textContent).toContain('goodbye');
+    expect(store().read()).toBeNull();
+  });
+
+  it('takes no new message from a form elsewhere', async () => {
+    await open();
+    store().write({ ...newChat(), token: 't', ended: true });
+    await startFromForm('a new question');
+    expect(api.startChat).toHaveBeenCalledOnce();
   });
 });

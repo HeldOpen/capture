@@ -1,6 +1,6 @@
 import type { WidgetPosition, WidgetUser } from '../types';
 import { createChatClient } from './api/client';
-import { errorCode } from './api/errors';
+import { errorCode, isTransient } from './api/errors';
 import { ChatFieldMode } from './api/gen/heldopen/v1/chat_pb';
 import { LiveChat } from './live';
 import { leaveMessage } from './offline';
@@ -12,8 +12,6 @@ import { chatStrings } from './ui/strings';
 
 /** Refusals to start that mean "nobody to chat with": offer to leave a message. */
 const NOBODY_THERE = ['CHAT_NO_AGENT', 'CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
-/** Refusals that the same request may get past later. */
-const TRANSIENT = ['CHAT_RATE_LIMITED', 'CHAT_UNAVAILABLE'];
 
 export type ChatController = {
   resume(): void;
@@ -56,7 +54,7 @@ export function createChatController(config: {
   const ui = new ChatUi(config, {
     onStart: (entry) => {
       // Another tab started one meanwhile: say it there instead of replacing that chat.
-      if (store.read()?.token) {
+      if (runningChat()) {
         attach();
         live?.send(entry.message);
       } else {
@@ -76,7 +74,7 @@ export function createChatController(config: {
     onEnd: () => void end(),
     onNewChat: () => {
       const stored = store.read();
-      if (stored?.token && stored.clientChatId !== live?.chatId) {
+      if (runningChat() && stored?.clientChatId !== live?.chatId) {
         attach();
         return;
       }
@@ -93,6 +91,12 @@ export function createChatController(config: {
     },
     onClose: () => config.onClose(),
   });
+
+  /** The stored chat, if it can take messages. */
+  function runningChat(): StoredChat | null {
+    const chat = store.read();
+    return chat?.token && !chat.ended ? chat : null;
+  }
 
   function render(): void {
     if (destroyed) {
@@ -153,7 +157,10 @@ export function createChatController(config: {
         notice = { error: strings.messageRefused };
         render();
       },
-      onFailed: () => show('error'),
+      onFailed: () => {
+        live = null;
+        show('error');
+      },
       onReplaced: () => {
         if (store.read()?.token) {
           attach();
@@ -223,7 +230,7 @@ export function createChatController(config: {
     chat: StoredChat,
     fromForm: boolean,
   ): Promise<void> {
-    const transient = !code || TRANSIENT.includes(code);
+    const transient = isTransient(code);
     // A refused request would be refused again, also after a reload.
     const stored = store.read();
     if (!transient && stored && !stored.token) {
@@ -262,8 +269,8 @@ export function createChatController(config: {
 
   /** Tells the agent who an identified visitor is, once per chat and email. */
   function introduce(): void {
-    const chat = store.read();
-    if (!user || !chat?.token || chat.introduced === user.email) {
+    const chat = runningChat();
+    if (!user || !chat || chat.introduced === user.email) {
       return;
     }
     const { email, name } = user;

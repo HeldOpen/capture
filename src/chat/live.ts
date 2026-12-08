@@ -1,5 +1,5 @@
 import type { ChatClient } from './api/client';
-import { errorCode } from './api/errors';
+import { errorCode, isTransient } from './api/errors';
 import { reportActivity } from './session/activity';
 import { flushOutbox } from './session/outbox';
 import { recoverToken } from './session/start';
@@ -10,8 +10,8 @@ import { watchChat } from './session/watch';
 
 /** How long a visitor waits for a first answer before hearing that agents are busy. */
 const BUSY_AFTER_MS = 120_000;
-/** A send can fail while the stream stays up (rate limit), so it retries on its own. */
-const SEND_RETRY_MS = 5_000;
+/** A call can fail while nothing else will repeat it (rate limit), so it retries on its own. */
+const RETRY_MS = 5_000;
 /** The site or workspace switched chat off, which ends running chats. */
 const SWITCHED_OFF = ['CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
 
@@ -45,6 +45,7 @@ export class LiveChat {
   private mayStream = false;
   private busyTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private recoverTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly activity: ReturnType<typeof reportActivity>;
 
   constructor(
@@ -102,6 +103,23 @@ export class LiveChat {
     this.activity.stop();
     clearTimeout(this.busyTimer);
     clearTimeout(this.retryTimer);
+    clearTimeout(this.recoverTimer);
+  }
+
+  /** Over for good: shows it as ended, and forgets it once nothing in it is unread. */
+  finish(): void {
+    const chat = this.mine();
+    this.stop();
+    this.view.apply({ kind: 'show', view: 'ended' });
+    if (!chat) {
+      return;
+    }
+    const seen = BigInt(chat.seenSeq ?? 0);
+    if (this.view.state().lines.some((line) => line.from === 'agent' && line.seq! > seen)) {
+      this.store.write({ ...chat, ended: true, start: undefined, outbox: [] });
+    } else {
+      this.store.clear();
+    }
   }
 
   /** The stored chat, if it is still this one: all tabs share the storage. */
@@ -112,7 +130,9 @@ export class LiveChat {
 
   private remember(seq: bigint): void {
     const chat = this.mine();
-    if (chat) {
+    if (chat?.ended && this.view.state().view === 'ended') {
+      this.store.clear();
+    } else if (chat) {
       this.store.write({ ...chat, seenSeq: Number(seq) });
     }
   }
@@ -195,9 +215,19 @@ export class LiveChat {
           this.busy = true;
           this.view.render();
         },
-        Math.max(0, first.at.getTime() + BUSY_AFTER_MS - Date.now()),
+        Math.max(0, this.waitingSince() + BUSY_AFTER_MS - Date.now()),
       );
     }
+  }
+
+  /** Kept across page loads. The messages' own times are the server's, and its clock may differ. */
+  private waitingSince(): number {
+    const chat = this.mine();
+    const since = chat?.waitingSince ?? Date.now();
+    if (chat && !chat.waitingSince) {
+      this.store.write({ ...chat, waitingSince: since });
+    }
+    return since;
   }
 
   private flush(): void {
@@ -230,7 +260,7 @@ export class LiveChat {
     } else if (code !== 'CHAT_SESSION_ENDED') {
       // An ended chat is left to the stream, which still delivers the last replies.
       clearTimeout(this.retryTimer);
-      this.retryTimer = setTimeout(() => this.flush(), SEND_RETRY_MS);
+      this.retryTimer = setTimeout(() => this.flush(), RETRY_MS);
     }
   }
 
@@ -240,7 +270,7 @@ export class LiveChat {
       return;
     }
     if (code !== 'CHAT_SESSION_INVALID') {
-      this.view.onFailed();
+      this.fail();
       return;
     }
     try {
@@ -256,16 +286,22 @@ export class LiveChat {
       } else {
         this.finish();
       }
-    } catch {
-      this.view.onFailed();
+    } catch (error) {
+      if (this.stopped) {
+        return;
+      }
+      if (!isTransient(errorCode(error))) {
+        this.fail();
+        return;
+      }
+      this.view.apply({ kind: 'lost' });
+      clearTimeout(this.recoverTimer);
+      this.recoverTimer = setTimeout(() => void this.refused(code, token), RETRY_MS);
     }
   }
 
-  private finish(): void {
-    if (this.mine()) {
-      this.store.clear();
-    }
+  private fail(): void {
     this.stop();
-    this.view.apply({ kind: 'show', view: 'ended' });
+    this.view.onFailed();
   }
 }

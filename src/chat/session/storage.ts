@@ -16,6 +16,10 @@ export type StoredChat = {
   outbox: { clientId: string; body: string }[];
   /** Last message the visitor had the panel open for; newer ones are unread. */
   seenSeq?: number;
+  /** Over, but kept until the visitor has seen its last replies. */
+  ended?: boolean;
+  /** When the visitor first waited for an answer, by this browser's clock. */
+  waitingSince?: number;
   /** Email of the identified visitor the server has been told about. */
   introduced?: string;
 };

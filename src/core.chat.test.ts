@@ -189,6 +189,38 @@ describe('a stored chat', () => {
   });
 });
 
+describe('identification before init', () => {
+  const owner = () => JSON.parse(localStorage.getItem('ho-chat:site') ?? 'null')?.owner;
+
+  it('logs out of a person’s chat', () => {
+    stored('a@example.com');
+    core.identify(null);
+    core.init({ siteKey: 'site', features: ['chat'] });
+    expect(localStorage.getItem('ho-chat:site')).toBeNull();
+  });
+
+  it('leaves an anonymous chat when announcing nobody', () => {
+    stored();
+    core.identify(null);
+    core.init({ siteKey: 'site', features: ['chat'] });
+    expect(localStorage.getItem('ho-chat:site')).not.toBeNull();
+  });
+
+  it('claims an anonymous chat', () => {
+    stored();
+    core.identify({ email: 'a@example.com' });
+    core.init({ siteKey: 'site', features: ['chat'] });
+    expect(owner()).toBe('a@example.com');
+  });
+
+  it('drops another person’s chat', () => {
+    stored('b@example.com');
+    core.identify({ email: 'a@example.com' });
+    core.init({ siteKey: 'site', features: ['chat'] });
+    expect(localStorage.getItem('ho-chat:site')).toBeNull();
+  });
+});
+
 describe('logout', () => {
   it('tells the other tabs', async () => {
     core.init({ siteKey: 'site', features: ['chat'] });

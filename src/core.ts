@@ -40,6 +40,8 @@ let configuration: ResolvedWidgetOptions | null = null;
 let reporter: Reporter | null = null;
 let unidentifiedContext: Record<string, string> = {};
 let activeSession: WidgetSession | null = null;
+/** `identify(null)` came before `init`, which has the storage to act on it. */
+let loggedOutBeforeInit = false;
 let state: WidgetState = Object.freeze({ mode: null, status: 'disabled' });
 const listeners = new Set<(state: WidgetState) => void>();
 const warnings = new Set<string>();
@@ -67,6 +69,12 @@ export function init(input: WidgetOptions): void {
   if (reporter) {
     reporter.context = {};
   }
+  if (reporter) {
+    claimStoredChat();
+  } else if (loggedOutBeforeInit && storedChat()?.isOwned()) {
+    storedChat()!.forget();
+  }
+  loggedOutBeforeInit = false;
   startSession();
 }
 
@@ -113,6 +121,7 @@ function forgetReporter(): void {
   if (loggedOut || chat?.isOwned()) {
     chat?.forget();
   }
+  loggedOutBeforeInit = !configuration;
   reporter = null;
   unidentifiedContext = {};
   startSession();
@@ -198,6 +207,7 @@ export function destroy(): void {
   stopSession();
   configuration = null;
   reporter = null;
+  loggedOutBeforeInit = false;
   unidentifiedContext = {};
 }
 

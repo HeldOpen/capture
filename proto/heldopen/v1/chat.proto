@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package heldopen.v1;
+
+import "google/protobuf/timestamp.proto";
+
+enum ChatFieldMode {
+  CHAT_FIELD_MODE_UNSPECIFIED = 0;
+  CHAT_FIELD_MODE_REQUIRED = 1;
+  CHAT_FIELD_MODE_OPTIONAL = 2;
+  CHAT_FIELD_MODE_OFF = 3;
+}
+
+enum ChatAuthorKind {
+  CHAT_AUTHOR_KIND_UNSPECIFIED = 0;
+  CHAT_AUTHOR_KIND_VISITOR = 1;
+  CHAT_AUTHOR_KIND_AGENT = 2;
+}
+
+// ChatMessage is everything a visitor may learn about a message.
+message ChatMessage {
+  int64 seq = 1;
+  ChatAuthorKind author = 2;
+  string agent_first_name = 3;
+  // Plain text, never HTML: line breaks and single empty lines survive, runs of
+  // spaces collapse.
+  string body = 4;
+  google.protobuf.Timestamp created_at = 5;
+  string client_message_id = 6; // visitor messages only
+}
+
+// ChatService is public. It is served only under /chat/v1/{site_key}/ and,
+// except GetChatConfig and StartChat, needs the Ho-Chat-Token header.
+service ChatService {
+  rpc GetChatConfig(GetChatConfigRequest) returns (GetChatConfigResponse);
+  rpc StartChat(StartChatRequest) returns (StartChatResponse);
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  rpc UpdateVisitor(UpdateVisitorRequest) returns (UpdateVisitorResponse);
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+  rpc ReportActivity(ReportActivityRequest) returns (ReportActivityResponse);
+  rpc AckMessages(AckMessagesRequest) returns (AckMessagesResponse);
+  rpc EndChat(EndChatRequest) returns (EndChatResponse);
+}
+
+message GetChatConfigRequest {}
+message GetChatConfigResponse {
+  bool enabled = 1;
+  bool available = 2;
+  ChatFieldMode name_mode = 3;
+  ChatFieldMode email_mode = 4;
+}
+
+message StartChatRequest {
+  // UUID, a secret. A retry with it within 2 minutes of the start returns the
+  // same chat with a fresh token, and only the newest token works: send one
+  // StartChat at a time, and if its token is refused, start again with this id.
+  string client_chat_id = 1;
+  string name = 2;
+  string email = 3;
+  string message = 4;
+  string client_message_id = 5; // UUID
+  string page_url = 6;
+}
+message StartChatResponse {
+  string token = 1;
+  ChatMessage message = 2;
+}
+
+message SendMessageRequest {
+  string client_message_id = 1; // UUID
+  string body = 2;
+}
+message SendMessageResponse {
+  ChatMessage message = 1;
+}
+
+message UpdateVisitorRequest {
+  optional string name = 1;
+  optional string email = 2;
+}
+message UpdateVisitorResponse {}
+
+message WatchRequest {
+  int64 after_seq = 1;
+}
+message WatchTyping {
+  bool typing = 1;
+}
+message WatchAgentJoined {
+  string first_name = 1;
+}
+message WatchEnded {}
+message WatchHeartbeat {}
+message WatchResponse {
+  oneof event {
+    ChatMessage message = 1;
+    WatchTyping typing = 2;
+    // Sent when the assigned agent changes, and again after a reconnect.
+    WatchAgentJoined agent_joined = 3;
+    WatchEnded ended = 4;
+    WatchHeartbeat heartbeat = 5;
+  }
+}
+
+message ReportActivityRequest {
+  bool typing = 1;
+  bool page_visible = 2;
+  bool idle = 3; // no visitor input on the page for 2 minutes
+}
+message ReportActivityResponse {}
+
+message AckMessagesRequest {
+  int64 seq = 1;
+}
+message AckMessagesResponse {}
+
+message EndChatRequest {}
+message EndChatResponse {}

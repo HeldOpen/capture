@@ -4,3 +4,4 @@
 /dist-playground
 /docs/superpowers
 /.superpowers
+.devenv*

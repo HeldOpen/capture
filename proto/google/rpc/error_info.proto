@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+// The one error detail the visitor API sends; field numbers match google.rpc.ErrorInfo.
+package google.rpc;
+
+message ErrorInfo {
+  string reason = 1;
+  string domain = 2;
+  map<string, string> metadata = 3;
+}

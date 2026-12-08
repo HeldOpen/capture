@@ -1,0 +1,15 @@
+# Chat
+
+The visitor side of live chat, loaded only when the `chat` feature is enabled.
+
+- `controller.ts`: lifecycle; owns the session, the panel and the timers.
+- `api/`: the Connect client and error codes. `api/gen/` is generated from
+  `proto/` with `pnpm gen`; never edit either by hand.
+- `session/`: chat state, the stored session, the live stream and activity reports.
+- `ui/`: the panel.
+- `offline.ts`: "leave a message" through the capture endpoint.
+
+## Size
+
+`scripts/check-size.mjs` allows the chat chunk 45 KB gzipped. The Connect and
+protobuf runtime with the generated contract measured 33.1 KB on its own.

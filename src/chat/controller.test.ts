@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChatController } from './controller';
 import { ChatFieldMode } from './api/gen/heldopen/v1/chat_pb';
 import { chatStorage, newChat } from './session/storage';
+import { stubTabLocks } from './session/tabs/testing';
 import { frame, message, refusal } from './session/testing';
 
 const api = vi.hoisted(() => ({
@@ -414,5 +415,50 @@ describe('leaving a message', () => {
     await settle();
     expect($('status').textContent).toContain('Message sent');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('the streams the server allows per chat', () => {
+  let visibility: DocumentVisibilityState;
+  const show = async (state: DocumentVisibilityState) => {
+    visibility = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+  };
+  beforeEach(async () => {
+    stubTabLocks();
+    visibility = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    store().write({ ...newChat(), token: 't' });
+    controller.resume();
+    await settle();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('stays with the only tab when it is hidden', async () => {
+    await show('hidden');
+    expect(api.watch).toHaveBeenCalledOnce();
+    expect(streamSignal.aborted).toBe(false);
+  });
+
+  it('is given up by a hidden tab while another hidden tab has one', async () => {
+    let leave = () => {};
+    void navigator.locks.request('ho-chat:site:background-stream', () => {
+      return new Promise<void>((resolve) => (leave = resolve));
+    });
+    await settle();
+    await show('hidden');
+    expect(streamSignal.aborted).toBe(true);
+    await show('visible');
+    expect(api.watch).toHaveBeenCalledTimes(2);
+    expect(streamSignal.aborted).toBe(false);
+    await show('hidden');
+    leave();
+    await settle();
+    expect(api.watch).toHaveBeenCalledTimes(3);
+    expect(streamSignal.aborted).toBe(false);
   });
 });

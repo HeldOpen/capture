@@ -3,6 +3,7 @@ import { errorCode } from './api/errors';
 import { reportActivity } from './session/activity';
 import { flushOutbox } from './session/outbox';
 import { recoverToken } from './session/start';
+import { streamTurn } from './session/tabs/stream-turn';
 import type { ChatEvent, ChatState, Line } from './session/state';
 import type { ChatStore } from './session/storage';
 import { watchChat } from './session/watch';
@@ -39,6 +40,9 @@ export class LiveChat {
   private stopped = false;
   private connected = false;
   private stream = new AbortController();
+  private turn: ReturnType<typeof streamTurn> | undefined;
+  /** False while another hidden tab has the stream. */
+  private mayStream = false;
   private busyTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly activity: ReturnType<typeof reportActivity>;
@@ -64,7 +68,10 @@ export class LiveChat {
       this.showPending(clientId, body);
     }
     this.waitForAnswer();
-    this.follow();
+    this.turn = streamTurn(this.store.key, (mine) => {
+      this.mayStream = mine;
+      this.follow();
+    });
     this.flush();
   }
 
@@ -91,6 +98,7 @@ export class LiveChat {
   stop(): void {
     this.stopped = true;
     this.stream.abort();
+    this.turn?.stop();
     this.activity.stop();
     clearTimeout(this.busyTimer);
     clearTimeout(this.retryTimer);
@@ -114,6 +122,9 @@ export class LiveChat {
     this.stream.abort();
     this.stream = new AbortController();
     this.connected = false;
+    if (!this.mayStream) {
+      return;
+    }
     void watchChat(
       this.client,
       () => this.view.state().lastSeq,

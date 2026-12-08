@@ -4,7 +4,7 @@ import { createWidgetHost } from '../../shared/ui/host';
 import { isComposing, keepKeysInside } from '../../shared/ui/keys';
 import type { WidgetPosition } from '../../types';
 import type { ChatState, ChatView } from '../session/state';
-import { button, element, field } from './elements';
+import { button, element, field, setText } from './elements';
 import { type ChatFields, MAX_MESSAGE_LENGTH, type VisitorEntry, VisitorForm } from './form';
 import { MessageLog } from './log';
 import { type ChatStrings, chatStrings, typingText } from './strings';
@@ -88,7 +88,7 @@ export class ChatUi {
     this.log.show(state.lines);
     this.showForm(state.view, fields, notice);
     this.showChatControls(state, notice);
-    this.status.textContent = notice.error ?? this.statusText(state.view, notice);
+    setText(this.status, notice.error ?? this.statusText(state.view, notice));
     this.status.toggleAttribute('data-error', Boolean(notice.error) || state.view === 'error');
     this.retry.hidden = state.view !== 'error';
     this.newChat.hidden = state.view !== 'ended' && !(state.view === 'offline' && notice.sent);
@@ -113,10 +113,12 @@ export class ChatUi {
 
   private showChatControls(state: ChatState, notice: ChatNotice): void {
     const inChat = IN_CHAT.includes(state.view);
-    this.typing.textContent =
+    setText(
+      this.typing,
       inChat && state.agentTyping
         ? typingText(this.options.lang, state.agentName || this.strings.agent)
-        : '';
+        : '',
+    );
     this.followup.hidden = !inChat || !notice.askEmail;
     this.composer.hidden = !inChat;
     this.end.hidden = !inChat;

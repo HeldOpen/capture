@@ -10,6 +10,13 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Writes only a change: rewriting a live region's text announces it again. */
+export function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) {
+    node.textContent = text;
+  }
+}
+
 export function button(role: string, text: string, onClick?: () => void): HTMLButtonElement {
   const node = element('button', role, text);
   node.type = 'button';

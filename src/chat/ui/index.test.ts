@@ -311,3 +311,20 @@ describe('the newest message', () => {
     expect(top()).toBe(500);
   });
 });
+
+describe('status announcements', () => {
+  it('are written only when they change', async () => {
+    const state = { view: 'live', agentTyping: true } as const;
+    render(state);
+    const written: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => written.push(...records));
+    for (const role of ['status', 'typing']) {
+      observer.observe($(role), { childList: true, characterData: true, subtree: true });
+    }
+    render(state);
+    await Promise.resolve();
+    written.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(written).toEqual([]);
+  });
+});

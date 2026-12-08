@@ -4,9 +4,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  --panel-height: 720px;
   width: min(360px, calc(100vw - 32px));
-  max-height: min(720px, calc(100vh - 96px));
-  max-height: min(720px, calc(100dvh - 96px));
+  max-height: min(var(--panel-height), calc(100vh - 96px));
+  max-height: min(var(--panel-height), calc(100dvh - 96px));
   overflow: auto;
   padding: 14px;
   border: 1px solid var(--line);
@@ -34,7 +35,7 @@ h2 {
 }
 /* A conversation takes the height it can get; forms stay as tall as they are. */
 [data-role="panel"]:has([data-role="log"]:not([hidden])) {
-  height: 720px; /* max-height still fits it to the screen */
+  height: var(--panel-height); /* max-height still fits it to the screen */
 }
 [data-role="log"] {
   display: flex;

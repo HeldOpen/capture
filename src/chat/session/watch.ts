@@ -28,14 +28,11 @@ export async function watchChat(
   const nextDelay = reconnectDelays();
   while (!signal.aborted) {
     const { ended, openedAt, code } = await connectOnce(client, afterSeq(), apply, signal);
-    if (ended) {
+    if (ended || signal.aborted) {
       return;
     }
-    if (!signal.aborted && code && FINAL_CODES.includes(code)) {
+    if (code && FINAL_CODES.includes(code)) {
       onRefused(code);
-      return;
-    }
-    if (signal.aborted) {
       return;
     }
     const delay = nextDelay(openedAt, code);

@@ -69,8 +69,11 @@ export function init(input: WidgetOptions): void {
   if (reporter) {
     reporter.context = {};
     claimStoredChat();
-  } else if (loggedOutBeforeInit && storedChat()?.isOwned()) {
-    storedChat()!.forget();
+  } else if (loggedOutBeforeInit) {
+    const store = storedChat();
+    if (store?.isOwned()) {
+      store.forget();
+    }
   }
   loggedOutBeforeInit = false;
   startSession();
@@ -135,6 +138,7 @@ function claimStoredChat(): void {
   const store = storedChat();
   const chat = store?.read();
   if (chat) {
+    // Writing stamps the current owner on the chat: this is the claim.
     store!.write(chat);
   } else if (store?.isOwned()) {
     store.forget();

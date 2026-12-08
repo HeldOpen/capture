@@ -46,6 +46,8 @@ export function chatStorage(siteKey: string, owner: () => string | undefined) {
     }
   };
   return {
+    /** The localStorage item, also the prefix of what the tabs share beside it. */
+    key,
     read(): StoredChat | null {
       const stored = access(() => localStorage.getItem(key));
       const chat = parse(blocked ? memory : (stored ?? null));

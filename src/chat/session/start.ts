@@ -3,8 +3,9 @@ import { errorCode } from '../api/errors';
 import type { ChatMessage } from '../api/gen/heldopen/v1/chat_pb';
 import { singleFlight } from './single-flight';
 import type { ChatStore, StoredChat } from './storage';
+import { withTabLock } from './tabs/lock';
 
-// Only the newest token of a chat works, so one StartChat runs at a time.
+// Only the newest token of a chat works, so one StartChat runs at a time, across tabs.
 const oneStart = singleFlight<ChatStore, ChatMessage>();
 /** Chat ids already restarted because their token was refused. */
 const restarted = new Set<string>();
@@ -15,7 +16,20 @@ export function startChat(
   store: ChatStore,
   chat: StoredChat,
 ): Promise<ChatMessage> {
-  return oneStart(store, () => sendStart(client, store, chat));
+  return oneStart(store, () => {
+    persist(store, chat);
+    return withTabLock(`${store.key}:start`, () => sendStart(client, store, chat));
+  });
+}
+
+/** Stores the request before it is sent, keeping what another tab already got for this chat. */
+function persist(store: ChatStore, chat: StoredChat): void {
+  const stored = store.read();
+  store.write(
+    stored?.clientChatId === chat.clientChatId
+      ? { ...chat, token: stored.token ?? chat.token, outbox: stored.outbox }
+      : chat,
+  );
 }
 
 async function sendStart(
@@ -24,14 +38,18 @@ async function sendStart(
   chat: StoredChat,
 ): Promise<ChatMessage> {
   const start = chat.start!;
-  store.write(chat);
+  const discarded = () => store.read()?.clientChatId !== chat.clientChatId;
+  // Also while waiting for the lock: logged out or ended means nothing to ask for.
+  if (discarded()) {
+    throw new Error('chat was discarded while starting');
+  }
   try {
     const response = await client.startChat({ clientChatId: chat.clientChatId, ...start });
-    const current = store.read();
-    // Logged out or ended while waiting: the answer must not bring the chat back.
-    if (current?.clientChatId !== chat.clientChatId) {
+    // The answer must not bring a discarded chat back.
+    if (discarded()) {
       throw new Error('chat was discarded while starting');
     }
+    const current = store.read()!;
     const message = response.message!;
     store.write({
       ...current,
@@ -44,8 +62,14 @@ async function sendStart(
     });
     return message;
   } catch (error) {
-    if (errorCode(error) === 'CHAT_START_EXPIRED' && store.read()) {
-      store.write({ ...chat, clientChatId: crypto.randomUUID(), token: undefined });
+    const stored = store.read();
+    // A token another tab got meanwhile still works; only this request expired.
+    if (
+      errorCode(error) === 'CHAT_START_EXPIRED' &&
+      stored?.clientChatId === chat.clientChatId &&
+      stored.token === chat.token
+    ) {
+      store.write({ ...stored, clientChatId: crypto.randomUUID(), token: undefined });
     }
     throw error;
   }
@@ -91,6 +115,10 @@ export async function recoverToken(
         throw error;
       }
     }
+  }
+  const latest = store.read();
+  if (latest?.token && latest.token !== refused) {
+    return latest.clientChatId === chatId;
   }
   store.clear();
   return false;

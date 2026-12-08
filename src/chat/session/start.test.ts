@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatClient } from '../api/client';
 import { recoverToken, startChat } from './start';
 import { chatStorage, newChat } from './storage';
+import { stubTabLocks } from './tabs/testing';
 import { message, refusal } from './testing';
 
 const start = { name: '', email: 'a@b.c', message: 'help', clientMessageId: 'm', pageUrl: 'p' };
@@ -114,5 +115,60 @@ describe('a retried start with an edited message', () => {
     }));
     await startChat(client, store, { ...newChat(), start });
     expect(store.read()?.outbox).toEqual([{ clientId: 'm', body: 'help' }]);
+  });
+});
+
+describe('two tabs starting the same chat', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('ask one after the other, so the stored token is the one the server kept', async () => {
+    stubTabLocks();
+    const answers: (() => void)[] = [];
+    let kept = '';
+    const { client, store } = setup(
+      () =>
+        new Promise((resolve) => {
+          kept = `t${answers.length + 1}`;
+          const token = kept;
+          answers.push(() => resolve(response(token)));
+        }),
+    );
+    const otherTab = chatStorage('site', () => undefined);
+    const chat = { ...newChat(), start };
+    const both = Promise.all([
+      startChat(client, store, chat),
+      startChat(client, otherTab, chat),
+    ]);
+    // The first answer is the slow one.
+    await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
+    answers[1]?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answers[0]!();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!();
+    await both;
+    expect(store.read()?.token).toBe(kept);
+  });
+
+  it('does not revive a chat discarded while waiting for its turn', async () => {
+    stubTabLocks();
+    let answer = () => {};
+    const { client, store, rpc } = setup(
+      () => new Promise((resolve) => (answer = () => resolve(response('t1')))),
+    );
+    const otherTab = chatStorage('site', () => undefined);
+    const chat = { ...newChat(), start };
+    const both = Promise.allSettled([
+      startChat(client, store, chat),
+      startChat(client, otherTab, chat),
+    ]);
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalled());
+    store.clear();
+    answer();
+    await both;
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(store.read()).toBeNull();
   });
 });

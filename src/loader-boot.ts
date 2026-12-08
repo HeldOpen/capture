@@ -129,6 +129,9 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
   };
 }
 
+/** A chat visitor makes no call that would load the core again, so the loader does. */
+const CORE_RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
+
 export function boot(env: BrowserEnvironment | null, entry: string, importer: CoreImporter): void {
   try {
     if (!env?.window || !env.document) {
@@ -163,6 +166,7 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     // Chat serves anonymous visitors, so its core does not wait for a reporter.
     const anonymous = options.features?.includes('chat') === true;
     let destroyed = false;
+    let failedImports = 0;
 
     const publishState = (state: WidgetState) => {
       if (stateSnapshot.mode === state.mode && stateSnapshot.status === state.status) {
@@ -213,7 +217,17 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
           importPending = false;
           coreInitialized = false;
           console.warn('[heldopen/capture] failed to load', error);
+          if (anonymous && !destroyed) {
+            retryLater();
+          }
         });
+    };
+    const retryLater = () => {
+      const delay = CORE_RETRY_DELAYS_MS[failedImports++];
+      if (delay) {
+        browserWindow.setTimeout(loadCore, delay);
+      }
+      browserWindow.addEventListener('online', loadCore, { once: true });
     };
     const cancelReporter = (destroy: boolean) => {
       pendingCalls.length = 0;

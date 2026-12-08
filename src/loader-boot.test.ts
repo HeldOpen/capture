@@ -531,3 +531,38 @@ describe('chat in the script snippet', () => {
     expect(core.identify).toHaveBeenCalledWith(null);
   });
 });
+
+describe('a core that failed to load for an anonymous chat visitor', () => {
+  const start = (failures: number) => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    addScript({ 'data-site': 'site', 'data-features': 'chat' });
+    const core = fakeCore();
+    const importer = vi.fn(async () => core);
+    for (let i = 0; i < failures; i++) {
+      importer.mockRejectedValueOnce(new Error('offline'));
+    }
+    boot({ window, document }, ENTRY, importer);
+    return { core, importer };
+  };
+  afterEach(() => {
+    api().destroy();
+    vi.useRealTimers();
+  });
+
+  it('is loaded again a little later', async () => {
+    const { core, importer } = start(2);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(importer).toHaveBeenCalledTimes(3);
+    expect(core.init).toHaveBeenCalledOnce();
+  });
+
+  it('stops retrying by itself, until the browser is back online', async () => {
+    const { core, importer } = start(4);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(importer).toHaveBeenCalledTimes(4);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(core.init).toHaveBeenCalledOnce();
+  });
+});

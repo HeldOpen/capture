@@ -5,6 +5,7 @@ import { frame, message } from './session/testing';
 import {
   $,
   api,
+  config,
   controller,
   heartbeat,
   open,
@@ -149,5 +150,75 @@ describe('a logout in another tab', () => {
     controller.destroy();
     expect(removed).toHaveBeenCalledWith('storage', expect.any(Function));
     removed.mockRestore();
+  });
+});
+
+describe('another tab acting while this one waits for the server', () => {
+  const unsent = () => ({
+    ...newChat(),
+    start: {
+      name: '',
+      email: '',
+      message: 'old text',
+      clientMessageId: 'm',
+      pageUrl: 'https://h.example',
+      at: Date.now() - 600_000,
+    },
+  });
+  const holdConfig = () => {
+    let answer = () => {};
+    api.getChatConfig.mockReturnValueOnce(
+      new Promise((resolve) => (answer = () => resolve(config))),
+    );
+    return async () => {
+      answer();
+      await settle();
+    };
+  };
+
+  it.each([
+    ['starts a chat', () => ({ ...newChat(), token: 'second' })],
+    ['sends the same request again', () => ({ ...unsent(), start: { ...unsent().start, at: 1 } })],
+  ])('keeps what it stored when it %s while the form loads', async (_, theirs) => {
+    const answer = holdConfig();
+    store().write(unsent());
+    controller.resume();
+    const written = theirs();
+    store().write(written);
+    await answer();
+    expect(store().read()?.clientChatId).toBe(written.clientChatId);
+  });
+
+  it('keeps the unsent request when destroyed while the form loads', async () => {
+    const answer = holdConfig();
+    store().write(unsent());
+    controller.resume();
+    controller.destroy();
+    await answer();
+    expect(store().read()?.start?.message).toBe('old text');
+  });
+
+  it('shows a fresh form, not an error, after a logout during a start', async () => {
+    let answer = () => {};
+    api.startChat.mockReturnValueOnce(
+      new Promise((resolve) => (answer = () => resolve({ token: 't' }))),
+    );
+    await open();
+    await startFromForm();
+    store().forget();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ho-chat:site:forgotten' }));
+    answer();
+    await settle();
+    expect($('status').textContent).toBe('');
+    expect($<HTMLButtonElement>('submit').disabled).toBe(false);
+    expect(store().read()).toBeNull();
+  });
+
+  it('does not follow a chat twice when identified before the panel resumes', async () => {
+    store().write({ ...newChat(), token: 't' });
+    controller.identify({ email: 'a@b.co' });
+    controller.resume();
+    await settle();
+    expect(api.watch).toHaveBeenCalledOnce();
   });
 });

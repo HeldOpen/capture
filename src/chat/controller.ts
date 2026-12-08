@@ -51,6 +51,7 @@ export function createChatController(config: {
   let fields: ChatFields | null = null;
   let notice: Omit<ChatNotice, 'busy' | 'askEmail'> = {};
   let live: LiveChat | null = null;
+  // True whenever a LiveChat has been built, so resume() never builds a second one.
   let resumed = false;
   let isOpen = false;
   // Set once; every continuation after an await checks it.
@@ -164,7 +165,7 @@ export function createChatController(config: {
       void start(chat, false);
     } else {
       // An older request is never sent behind the visitor's back: it returns to the form.
-      void loadConfig(chat?.start);
+      void loadConfig(chat);
     }
   }
 
@@ -188,6 +189,7 @@ export function createChatController(config: {
   }
 
   function goLive(): void {
+    resumed = true;
     live?.stop();
     live = new LiveChat(client, store, {
       state: () => state,
@@ -224,17 +226,30 @@ export function createChatController(config: {
     return response;
   }
 
-  async function loadConfig(unsent?: StoredChat['start']): Promise<void> {
+  /** Shows the form; `previous` may hold a request that was never answered. */
+  async function loadConfig(previous?: StoredChat | null): Promise<void> {
     show('loading');
     try {
       const { enabled, available } = await loadFields();
-      if (unsent) {
-        refill(unsent);
-        store.clear();
+      if (destroyed) {
+        return;
+      }
+      if (previous?.start) {
+        refill(previous.start);
+        discardUnsent(previous);
       }
       show(enabled && available ? 'prechat' : 'offline');
     } catch {
       show('error');
+    }
+  }
+
+  /** Removes an unsent request, unless another tab has sent or replaced it meanwhile. */
+  function discardUnsent({ clientChatId, start }: StoredChat): void {
+    const stored = store.read();
+    // A repeated request keeps its chat id; its time tells it apart.
+    if (stored?.clientChatId === clientChatId && !stored.token && stored.start?.at === start?.at) {
+      store.clear();
     }
   }
 
@@ -280,6 +295,12 @@ export function createChatController(config: {
     chat: StoredChat,
     fromForm: boolean,
   ): Promise<void> {
+    // Logged out or replaced elsewhere while starting: not a failure to report.
+    // An expired start is the exception, it moves the chat to a new id itself.
+    if (code !== 'CHAT_START_EXPIRED' && store.read()?.clientChatId !== chat.clientChatId) {
+      await loadConfig();
+      return;
+    }
     const transient = isTransient(code);
     // A refused request would be refused again, also after a reload.
     const stored = store.read();

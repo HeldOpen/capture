@@ -18,7 +18,12 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm gen && git diff --exit-code src/chat/api/gen
+      # `status`, not `diff`: a newly generated file is untracked.
+      - run: |
+          pnpm gen
+          changes=$(git status --porcelain src/chat/api/gen)
+          echo "$changes"
+          test -z "$changes"
       - run: pnpm check
       - run: pnpm build
       - run: pnpm check:size

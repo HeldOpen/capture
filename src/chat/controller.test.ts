@@ -101,7 +101,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
   api.getChatConfig.mockResolvedValue(config);
-  api.startChat.mockResolvedValue({ token: 't', message: message(1, 'help', 'visitor') });
+  api.startChat.mockImplementation(async ({ clientMessageId }) => ({
+    token: 't',
+    message: message(1, 'help', 'visitor', clientMessageId),
+  }));
   api.watch.mockImplementation(stream);
   for (const rpc of [api.updateVisitor, api.reportActivity, api.ackMessages, api.endChat]) {
     rpc.mockResolvedValue({});

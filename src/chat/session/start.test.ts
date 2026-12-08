@@ -105,3 +105,14 @@ describe('a refused token', () => {
     expect(store.read()?.token).toBe('t1');
   });
 });
+
+describe('a retried start with an edited message', () => {
+  it('queues the new text, since the server answers with the original one', async () => {
+    const { client, store } = setup(async () => ({
+      token: 't1',
+      message: message(1, 'help', 'visitor', 'first'),
+    }));
+    await startChat(client, store, { ...newChat(), start });
+    expect(store.read()?.outbox).toEqual([{ clientId: 'm', body: 'help' }]);
+  });
+});

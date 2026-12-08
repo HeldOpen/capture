@@ -32,14 +32,35 @@ async function sendStart(
     if (current?.clientChatId !== chat.clientChatId) {
       throw new Error('chat was discarded while starting');
     }
-    store.write({ ...current, token: response.token, hasEmail: start.email !== '' });
-    return response.message!;
+    const message = response.message!;
+    store.write({
+      ...current,
+      token: response.token,
+      hasEmail: start.email !== '',
+      outbox:
+        message.clientMessageId === start.clientMessageId
+          ? current.outbox
+          : withUnsent(current.outbox, start),
+    });
+    return message;
   } catch (error) {
     if (errorCode(error) === 'CHAT_START_EXPIRED' && store.read()) {
       store.write({ ...chat, clientChatId: crypto.randomUUID(), token: undefined });
     }
     throw error;
   }
+}
+
+/**
+ * A retried start is answered with the chat's first message. If the visitor
+ * edited the text meanwhile, it still has to be sent.
+ */
+function withUnsent(
+  outbox: StoredChat['outbox'],
+  { clientMessageId, message }: NonNullable<StoredChat['start']>,
+): StoredChat['outbox'] {
+  const others = outbox.filter((item) => item.clientId !== clientMessageId);
+  return [...others, { clientId: clientMessageId, body: message }];
 }
 
 /**

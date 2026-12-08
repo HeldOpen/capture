@@ -1,3 +1,4 @@
+import { sanitizeUrl } from '../shared/network';
 import type { WidgetPosition, WidgetUser } from '../types';
 import { createChatClient } from './api/client';
 import { errorCode, isTransient, SWITCHED_OFF } from './api/errors';
@@ -234,7 +235,7 @@ export function createChatController(config: {
       email,
       message,
       clientMessageId,
-      pageUrl: location.href,
+      pageUrl: sanitizeUrl(location.href, location.href),
       at: Date.now(),
     };
     return { ...unanswered, start, introduced: user?.email };

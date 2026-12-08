@@ -1,3 +1,4 @@
+import { sanitizeUrl } from '../shared/network';
 import { buildForm, type SubmitResult, submitCapture } from '../shared/report';
 import type { VisitorEntry } from './ui/form';
 
@@ -11,7 +12,7 @@ export function leaveMessage(
   const form = buildForm({
     note: entry.message,
     user: { email: entry.email, name: entry.name },
-    pageUrl: location.href,
+    pageUrl: sanitizeUrl(location.href, location.href),
     userAgent: navigator.userAgent,
     viewport: { w: window.innerWidth, h: window.innerHeight },
     locale: navigator.language,

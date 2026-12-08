@@ -640,3 +640,19 @@ describe('ending and correcting', () => {
     expect($('status').textContent).toBe('Enter a valid email address.');
   });
 });
+
+describe('the page address', () => {
+  afterEach(() => {
+    history.replaceState(null, '', '/');
+  });
+
+  it('is sent and stored without its query or fragment', async () => {
+    history.replaceState(null, '', '/account?reset=secret#token');
+    api.startChat.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await open();
+    await startFromForm();
+    const page = `${location.origin}/account`;
+    expect(api.startChat.mock.calls[0]![0].pageUrl).toBe(page);
+    expect(store().read()?.start?.pageUrl).toBe(page);
+  });
+});

@@ -1,6 +1,6 @@
 import type { WidgetPosition, WidgetUser } from '../types';
 import { createChatClient } from './api/client';
-import { errorCode, isTransient } from './api/errors';
+import { errorCode, isTransient, SWITCHED_OFF } from './api/errors';
 import { ChatFieldMode } from './api/gen/heldopen/v1/chat_pb';
 import { LiveChat } from './live';
 import { leaveMessage } from './offline';
@@ -11,7 +11,9 @@ import { type ChatFields, type ChatNotice, ChatUi, type VisitorEntry } from './u
 import { chatStrings } from './ui/strings';
 
 /** Refusals to start that mean "nobody to chat with": offer to leave a message. */
-const NOBODY_THERE = ['CHAT_NO_AGENT', 'CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
+const NOBODY_THERE = ['CHAT_NO_AGENT', ...SWITCHED_OFF];
+/** Refusals to end a chat that mean there is nothing left to end. */
+const ALREADY_OVER = ['CHAT_SESSION_ENDED', 'CHAT_SESSION_INVALID', ...SWITCHED_OFF];
 
 export type ChatController = {
   resume(): void;
@@ -66,11 +68,11 @@ export function createChatController(config: {
       return live?.send(body) ?? false;
     },
     onLeaveMessage: (entry) => void leave(entry),
-    onEmail: (email) =>
-      void saveVisitor({ email }).catch(() => {
-        notice = { error: strings.failed };
-        render();
-      }),
+    onEmail: (email) => {
+      notice = {};
+      render();
+      void saveVisitor({ email }).catch((error) => showError(errorCode(error)));
+    },
     onEnd: () => void end(),
     onNewChat: () => {
       const stored = store.read();
@@ -108,7 +110,22 @@ export function createChatController(config: {
     ui.render(state, fields, { ...notice, busy, askEmail });
   }
   function apply(event: ChatEvent): void {
+    const { view } = state;
     state = reduce(state, event);
+    // What failed in a chat no longer matters once it is over.
+    if (state.view === 'ended' && view !== 'ended') {
+      notice = {};
+    }
+    render();
+  }
+  function errorText(code: string | undefined): string {
+    if (code === 'CHAT_MESSAGE_INVALID') {
+      return strings.messageRefused;
+    }
+    return code === 'CHAT_EMAIL_REQUIRED' ? strings.emailInvalid : strings.failed;
+  }
+  function showError(code: string | undefined): void {
+    notice = { error: errorText(code) };
     render();
   }
   function show(view: ChatView, next: typeof notice = {}): void {
@@ -153,10 +170,7 @@ export function createChatController(config: {
       isOpen: () => isOpen,
       render,
       onUnread: () => config.onUnread(true),
-      onMessageRefused: () => {
-        notice = { error: strings.messageRefused };
-        render();
-      },
+      onMessageRefused: () => showError('CHAT_MESSAGE_INVALID'),
       onFailed: () => {
         live = null;
         show('error');
@@ -257,8 +271,7 @@ export function createChatController(config: {
       show('offline');
       return;
     }
-    const error = code === 'CHAT_MESSAGE_INVALID' ? strings.messageRefused : strings.failed;
-    show('prechat', { error });
+    show('prechat', { error: errorText(code) });
   }
 
   async function leave(entry: VisitorEntry): Promise<void> {
@@ -289,22 +302,31 @@ export function createChatController(config: {
   }
 
   async function end(): Promise<void> {
-    if (live && store.read()?.clientChatId !== live.chatId) {
+    const ending = live;
+    const chat = store.read();
+    if (!ending || chat?.clientChatId !== ending.chatId) {
       attach();
       return;
     }
+    notice = {};
+    render();
     try {
       await client.endChat({});
     } catch (error) {
-      if (errorCode(error) !== 'CHAT_SESSION_ENDED') {
-        notice = { error: strings.failed };
-        render();
+      const code = errorCode(error);
+      // Another tab renewed the token meanwhile: ask again with that one.
+      if (code === 'CHAT_SESSION_INVALID' && store.read()?.token !== chat.token) {
+        return end();
+      }
+      if (!code || !ALREADY_OVER.includes(code)) {
+        showError(code);
         return;
       }
     }
-    live?.stop();
-    store.clear();
-    show('ended');
+    // Not if this tab has moved on to another chat meanwhile.
+    if (live === ending) {
+      ending.finish();
+    }
   }
 
   return {

@@ -1,5 +1,5 @@
 import type { ChatClient } from './api/client';
-import { errorCode, isTransient } from './api/errors';
+import { errorCode, isTransient, SWITCHED_OFF } from './api/errors';
 import { reportActivity } from './session/activity';
 import { flushOutbox } from './session/outbox';
 import { recoverToken } from './session/start';
@@ -12,8 +12,6 @@ import { watchChat } from './session/watch';
 const BUSY_AFTER_MS = 120_000;
 /** A call can fail while nothing else will repeat it (rate limit), so it retries on its own. */
 const RETRY_MS = 5_000;
-/** The site or workspace switched chat off, which ends running chats. */
-const SWITCHED_OFF = ['CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
 
 /** What a running chat needs from whoever shows it. */
 export type LiveView = {

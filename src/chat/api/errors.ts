@@ -1,6 +1,9 @@
 import { ConnectError } from '@connectrpc/connect';
 import { ErrorInfoSchema } from './gen/google/rpc/error_info_pb';
 
+/** The site or workspace switched chat off, which ends running chats. */
+export const SWITCHED_OFF = ['CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
+
 /** Refusals that the same request may get past later. */
 const TRANSIENT = ['CHAT_RATE_LIMITED', 'CHAT_UNAVAILABLE'];
 

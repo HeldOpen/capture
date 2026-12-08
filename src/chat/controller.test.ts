@@ -543,3 +543,85 @@ describe('a chat that ends with replies unread', () => {
     expect(api.startChat).toHaveBeenCalledOnce();
   });
 });
+
+describe('ending and correcting', () => {
+  const running = async () => {
+    store().write({ ...newChat(), token: 't' });
+    await open();
+    push(heartbeat());
+    await settle();
+  };
+  const click = async (role: string) => {
+    $(role).click();
+    await settle();
+  };
+
+  it('does not clear a chat another tab started while this one was ending', async () => {
+    await running();
+    let ended = () => {};
+    api.endChat.mockImplementation(() => new Promise((resolve) => (ended = () => resolve({}))));
+    await click('end');
+    store().write({ ...newChat(), token: 'second' });
+    ended();
+    await settle();
+    expect(store().read()?.token).toBe('second');
+  });
+
+  it.each(['CHAT_FLAG_OFF', 'CHAT_SESSION_INVALID', 'CHAT_SITE_DISABLED'])(
+    'counts %s from ending as ended',
+    async (code) => {
+      await running();
+      api.endChat.mockRejectedValue(refusal(code));
+      await click('end');
+      expect($('status').textContent).toBe('This chat has ended.');
+      expect(store().read()).toBeNull();
+    },
+  );
+
+  it('ends with the token another tab renewed meanwhile', async () => {
+    await running();
+    api.endChat.mockImplementationOnce(async () => {
+      store().write({ ...store().read()!, token: 'renewed' });
+      throw refusal('CHAT_SESSION_INVALID');
+    });
+    await click('end');
+    expect(api.endChat).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops the error once ending works', async () => {
+    await running();
+    api.endChat.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await click('end');
+    expect($('status').textContent).toContain('Something went wrong');
+    await click('end');
+    expect($('status').textContent).toBe('This chat has ended.');
+  });
+
+  it('drops the error when the chat ends by itself', async () => {
+    await running();
+    api.endChat.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await click('end');
+    push(frame({ event: { case: 'ended', value: {} } }));
+    await settle();
+    expect($('status').textContent).toBe('This chat has ended.');
+  });
+
+  it('says a refused email is invalid, until one is taken', async () => {
+    await running();
+    push(received(1, 'help', 'visitor'));
+    await connectedFor(120_000);
+    api.updateVisitor.mockRejectedValueOnce(refusal('CHAT_EMAIL_REQUIRED'));
+    $<HTMLInputElement>('followup-field').value = 'a@b.co';
+    await click('followup-send');
+    expect($('status').textContent).toBe('Enter a valid email address.');
+    await click('followup-send');
+    expect($('status').textContent).not.toContain('valid email');
+  });
+
+  it('says a refused email is invalid when starting', async () => {
+    api.startChat.mockRejectedValue(refusal('CHAT_EMAIL_REQUIRED'));
+    await open();
+    await startFromForm();
+    expect($('status').textContent).toBe('Enter a valid email address.');
+  });
+});

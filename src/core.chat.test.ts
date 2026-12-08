@@ -188,3 +188,12 @@ describe('a stored chat', () => {
     expect(chat.imported).not.toHaveBeenCalled();
   });
 });
+
+describe('logout', () => {
+  it('tells the other tabs', async () => {
+    core.init({ siteKey: 'site', features: ['chat'] });
+    core.identify({ email: 'a@example.com' });
+    core.identify(null);
+    expect(localStorage.getItem('ho-chat:site:forgotten')).not.toBeNull();
+  });
+});

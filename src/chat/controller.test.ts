@@ -656,3 +656,34 @@ describe('the page address', () => {
     expect(store().read()?.start?.pageUrl).toBe(page);
   });
 });
+
+describe('a logout in another tab', () => {
+  const logOutElsewhere = async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ho-chat:site:forgotten' }));
+    await settle();
+  };
+
+  it('takes the transcript and what was typed off this page', async () => {
+    controller.destroy();
+    controller = create({ email: 'a@b.co' });
+    chatStorage('site', () => 'a@b.co').write({ ...newChat(), token: 't' });
+    await open();
+    push(received(1, 'private', 'agent'));
+    await settle();
+    $<HTMLTextAreaElement>('composer').value = 'half typed';
+    await logOutElsewhere();
+    expect($('log').textContent).toBe('');
+    expect($<HTMLTextAreaElement>('composer').value).toBe('');
+    expect(streamSignal.aborted).toBe(true);
+    $('new-chat').click();
+    await settle();
+    expect($<HTMLInputElement>('email-field').value).toBe('');
+  });
+
+  it('is not heard once destroyed', async () => {
+    const removed = vi.spyOn(window, 'removeEventListener');
+    controller.destroy();
+    expect(removed).toHaveBeenCalledWith('storage', expect.any(Function));
+    removed.mockRestore();
+  });
+});

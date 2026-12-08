@@ -41,6 +41,7 @@ export const newChat = (): StoredChat => ({
  */
 export function chatStorage(siteKey: string, owner: () => string | undefined) {
   const key = `ho-chat:${siteKey}`;
+  const forgottenKey = `${key}:forgotten`;
   let memory: string | null = null;
   let blocked = false;
   const access = <T>(use: () => T): T | undefined => {
@@ -54,6 +55,8 @@ export function chatStorage(siteKey: string, owner: () => string | undefined) {
   return {
     /** The localStorage item, also the prefix of what the tabs share beside it. */
     key,
+    /** Changes when a person is forgotten, for other tabs to hear of in a `storage` event. */
+    forgottenKey,
     read(): StoredChat | null {
       const stored = access(() => localStorage.getItem(key));
       const chat = parse(blocked ? memory : (stored ?? null));
@@ -70,6 +73,11 @@ export function chatStorage(siteKey: string, owner: () => string | undefined) {
     clear(): void {
       memory = null;
       access(() => localStorage.removeItem(key));
+    },
+    /** A logout or change of person: no tab may go on showing the chat. */
+    forget(): void {
+      this.clear();
+      access(() => localStorage.setItem(forgottenKey, crypto.randomUUID()));
     },
   };
 }

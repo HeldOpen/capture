@@ -91,7 +91,7 @@ export function identify(user: WidgetUser | null): void {
     const context = reporter ? {} : unidentifiedContext;
     if (reporter) {
       stopSession();
-      storedChat()?.clear();
+      storedChat()?.forget();
     }
     reporter = { user: { email, name }, context };
     unidentifiedContext = {};
@@ -111,7 +111,7 @@ function forgetReporter(): void {
     stopSession();
   }
   if (loggedOut || chat?.isOwned()) {
-    chat?.clear();
+    chat?.forget();
   }
   reporter = null;
   unidentifiedContext = {};
@@ -130,7 +130,7 @@ function claimStoredChat(): void {
   if (chat) {
     store!.write(chat);
   } else if (store?.isOwned()) {
-    store.clear();
+    store.forget();
   }
 }
 

@@ -143,6 +143,13 @@ export class ChatUi {
     this.returnFocus = null;
   }
 
+  /** Drops everything the visitor typed. */
+  forgetInput(): void {
+    this.form.root.reset();
+    this.followup.reset();
+    this.draft.value = '';
+  }
+
   setBottomOffset(px: number): void {
     this.host.style.bottom = `${px}px`;
   }

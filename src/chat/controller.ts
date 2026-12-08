@@ -103,6 +103,22 @@ export function createChatController(config: {
     return chat?.token && !chat.ended ? chat : null;
   }
 
+  /** Another tab logged out: nothing of that person stays on this page. */
+  function heardForgotten(event: StorageEvent): void {
+    if (event.key !== store.forgottenKey) {
+      return;
+    }
+    const chatting = live !== null || state.lines.length > 0;
+    user = undefined;
+    fields &&= { ...fields, prefill: { name: '', email: '' } };
+    ui.forgetInput();
+    if (chatting) {
+      reset();
+      show('ended');
+    }
+  }
+  window.addEventListener('storage', heardForgotten);
+
   function render(): void {
     if (destroyed) {
       return;
@@ -379,6 +395,7 @@ export function createChatController(config: {
     setBottomOffset: (px) => ui.setBottomOffset(px),
     destroy() {
       destroyed = true;
+      window.removeEventListener('storage', heardForgotten);
       live?.stop();
       ui.destroy();
     },

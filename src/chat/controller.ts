@@ -336,21 +336,25 @@ export function createChatController(config: {
     render();
   }
 
+  /** Whether another tab replaced or ended the chat shown here; if so, shows that. */
+  function movedOn(shown: LiveChat): boolean {
+    if (store.read()?.clientChatId === shown.chatId) {
+      return false;
+    }
+    if (runningChat()) {
+      attach();
+    } else {
+      shown.finish();
+    }
+    return true;
+  }
+
   async function end(): Promise<void> {
     const ending = live;
-    const chat = store.read();
-    if (!ending) {
+    if (!ending || movedOn(ending)) {
       return;
     }
-    if (chat?.clientChatId !== ending.chatId) {
-      // Another tab replaced this chat, or ended it.
-      if (runningChat()) {
-        attach();
-      } else {
-        ending.finish();
-      }
-      return;
-    }
+    const sentToken = store.read()?.token;
     notice = {};
     render();
     try {
@@ -359,7 +363,7 @@ export function createChatController(config: {
       const code = errorCode(error);
       // Another tab renewed the token meanwhile: ask again with that one.
       const token = store.read()?.token;
-      if (code === 'CHAT_SESSION_INVALID' && token && token !== chat.token) {
+      if (code === 'CHAT_SESSION_INVALID' && token && token !== sentToken) {
         return end();
       }
       if (!code || !ALREADY_OVER.includes(code)) {

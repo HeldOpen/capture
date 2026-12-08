@@ -43,22 +43,27 @@ async function sendStart(
 }
 
 /**
- * The server refused `refused`. True once a usable token is stored: another
- * tab's, or one from repeating a still-unconfirmed start. False clears the chat.
+ * The server refused chat `chatId`'s token `refused`. True once a usable one is
+ * stored: another tab's, or one from repeating a still-unconfirmed start.
+ * False clears that chat, and leaves any other one alone.
  */
 export async function recoverToken(
   client: ChatClient,
   store: ChatStore,
+  chatId: string,
   refused: string | undefined,
 ): Promise<boolean> {
   const chat = store.read();
-  if (chat?.token && chat.token !== refused) {
+  if (chat?.clientChatId !== chatId) {
+    return false;
+  }
+  if (chat.token && chat.token !== refused) {
     return true;
   }
-  if (chat?.start && !restarted.has(chat.clientChatId)) {
+  if (chat.start && !restarted.has(chatId)) {
     try {
       await startChat(client, store, chat);
-      restarted.add(chat.clientChatId);
+      restarted.add(chatId);
       return true;
     } catch (error) {
       if (errorCode(error) !== 'CHAT_START_EXPIRED') {

@@ -16,6 +16,8 @@ export type StoredChat = {
   outbox: { clientId: string; body: string }[];
   /** Last message the visitor had the panel open for; newer ones are unread. */
   seenSeq?: number;
+  /** Email of the identified visitor the server has been told about. */
+  introduced?: string;
 };
 
 export type ChatStore = ReturnType<typeof chatStorage>;

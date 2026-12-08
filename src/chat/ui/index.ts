@@ -1,19 +1,21 @@
 import { BLOCK_ATTR, ROOT_ATTR } from '../../shared/attrs';
 import { isEmail } from '../../shared/email';
 import { createWidgetHost } from '../../shared/ui/host';
+import { isComposing, keepKeysInside } from '../../shared/ui/keys';
 import type { WidgetPosition } from '../../types';
 import type { ChatState, ChatView } from '../session/state';
 import { button, element, field } from './elements';
-import { type ChatForm, MAX_MESSAGE_LENGTH, type VisitorEntry, VisitorForm } from './form';
+import { type ChatFields, MAX_MESSAGE_LENGTH, type VisitorEntry, VisitorForm } from './form';
 import { MessageLog } from './log';
 import { type ChatStrings, chatStrings, typingText } from './strings';
 import css from './styles.css?inline';
 
-export type { ChatForm, VisitorEntry };
+export type { ChatFields, VisitorEntry };
 
 export type ChatHandlers = {
   onStart(entry: VisitorEntry): void;
-  onSend(body: string): void;
+  /** False keeps the draft: the message was not taken. */
+  onSend(body: string): boolean | void;
   onLeaveMessage(entry: VisitorEntry): void;
   onEmail(email: string): void;
   onEnd(): void;
@@ -52,6 +54,7 @@ export class ChatUi {
   private readonly draft = element('textarea', 'composer');
   private readonly end: HTMLButtonElement;
   private readonly retry: HTMLButtonElement;
+  private readonly closeButton: HTMLButtonElement;
   private readonly newChat: HTMLButtonElement;
   private view: ChatView = 'loading';
   /** Where focus was before the panel opened. */
@@ -70,27 +73,45 @@ export class ChatUi {
     this.retry = button('retry', this.strings.retry, () => handlers.onRetry());
     this.newChat = button('new-chat', this.strings.newChat, () => handlers.onNewChat());
     this.newChat.setAttribute('data-variant', 'primary');
+    this.closeButton = button('close', '×', () => handlers.onClose());
+    this.closeButton.setAttribute('aria-label', this.strings.close);
     this.build();
   }
 
-  render(state: ChatState, form: ChatForm | null, notice: ChatNotice): void {
+  render(state: ChatState, fields: ChatFields | null, notice: ChatNotice): void {
+    const focused = this.host.shadowRoot!.activeElement;
     const changed = state.view !== this.view;
     this.view = state.view;
-    const inChat = IN_CHAT.includes(state.view);
-    const offline = state.view === 'offline';
-    const asking = (offline && !notice.sent) || state.view === 'prechat';
 
     this.log.show(state.lines);
-    this.log.root.hidden = !inChat && state.view !== 'ended';
-    this.form.root.hidden = !asking || !form;
-    if (asking && form) {
-      this.form.show(form, offline, notice.pending === true);
-    }
-    if (notice.sent) {
-      this.form.clearMessage();
-    }
+    this.showForm(state.view, fields, notice);
+    this.showChatControls(state, notice);
     this.status.textContent = notice.error ?? this.statusText(state.view, notice);
     this.status.toggleAttribute('data-error', Boolean(notice.error) || state.view === 'error');
+    this.log.root.hidden = !IN_CHAT.includes(state.view) && state.view !== 'ended';
+    this.retry.hidden = state.view !== 'error';
+    this.newChat.hidden = state.view !== 'ended' && !(state.view === 'offline' && notice.sent);
+    // Only follow focus that was ours and lost its place; never take it from the page.
+    if (changed && focused && (focused === this.closeButton || focused.closest('[hidden]'))) {
+      this.focusView();
+    }
+  }
+
+  private showForm(view: ChatView, fields: ChatFields | null, notice: ChatNotice): void {
+    const offline = view === 'offline';
+    const asking = (offline && !notice.sent) || view === 'prechat';
+    this.form.root.hidden = !asking || !fields;
+    if (asking && fields) {
+      this.form.show(fields, offline, notice.pending === true);
+    }
+    // Delivered, so the next form starts empty.
+    if (notice.sent || IN_CHAT.includes(view)) {
+      this.form.clearMessage();
+    }
+  }
+
+  private showChatControls(state: ChatState, notice: ChatNotice): void {
+    const inChat = IN_CHAT.includes(state.view);
     this.typing.textContent =
       inChat && state.agentTyping
         ? typingText(this.options.lang, state.agentName || this.strings.agent)
@@ -98,11 +119,6 @@ export class ChatUi {
     this.followup.hidden = !inChat || !notice.askEmail;
     this.composer.hidden = !inChat;
     this.end.hidden = !inChat;
-    this.retry.hidden = state.view !== 'error';
-    this.newChat.hidden = state.view !== 'ended';
-    if (changed && !this.panel.hidden) {
-      this.focusView();
-    }
   }
 
   setOpen(open: boolean): void {
@@ -143,9 +159,7 @@ export class ChatUi {
     const header = document.createElement('header');
     const title = document.createElement('h2');
     title.textContent = this.strings.title;
-    const close = button('close', '×', () => this.handlers.onClose());
-    close.setAttribute('aria-label', this.strings.close);
-    header.append(title, this.end, close);
+    header.append(title, this.end, this.closeButton);
 
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-label', this.strings.title);
@@ -167,14 +181,11 @@ export class ChatUi {
       this.newChat,
     );
     this.panel.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isComposing(event)) {
         this.handlers.onClose();
       }
     });
-    // Key events are retargeted to the host element, where a page's hotkeys would see them.
-    for (const type of ['keydown', 'keyup', 'keypress']) {
-      this.panel.addEventListener(type, (event) => event.stopPropagation());
-    }
+    keepKeysInside(this.panel);
     root.append(style, this.panel);
     document.body.append(this.host);
   }
@@ -209,9 +220,7 @@ export class ChatUi {
     send.setAttribute('data-variant', 'primary');
     this.composer.append(this.draft, send);
     this.draft.addEventListener('keydown', (event) => {
-      // Enter also confirms an input method's composition; 229 is how Safari reports that.
-      const composing = event.isComposing || event.keyCode === 229;
-      if (event.key === 'Enter' && !event.shiftKey && !composing) {
+      if (event.key === 'Enter' && !event.shiftKey && !isComposing(event)) {
         event.preventDefault();
         this.send();
       }
@@ -220,9 +229,8 @@ export class ChatUi {
 
   private send(): void {
     const body = this.draft.value.trim();
-    if (body) {
+    if (body && this.handlers.onSend(body) !== false) {
       this.draft.value = '';
-      this.handlers.onSend(body);
     }
   }
 
@@ -230,11 +238,12 @@ export class ChatUi {
     if (view === 'offline') {
       return notice.sent ? this.strings.sent : this.strings.offline;
     }
-    if (view === 'waiting') {
-      return notice.busy ? this.strings.busy : this.strings.waiting;
+    if (notice.busy && (view === 'waiting' || view === 'live')) {
+      return this.strings.busy;
     }
     const texts: Partial<Record<ChatView, string>> = {
       loading: this.strings.loading,
+      waiting: this.strings.waiting,
       reconnecting: this.strings.reconnecting,
       ended: this.strings.ended,
       error: this.strings.failed,
@@ -250,7 +259,7 @@ export class ChatUi {
       this.draft.focus();
     } else {
       const action = [this.retry, this.newChat].find((control) => !control.hidden);
-      (action ?? this.panel.querySelector<HTMLElement>('[data-role=close]')!).focus();
+      (action ?? this.closeButton).focus();
     }
   }
 }

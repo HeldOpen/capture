@@ -237,6 +237,23 @@ describe('WidgetLauncher with chat', () => {
     expect(trigger.getAttribute('aria-label')).toBe('Feedback');
   });
 
+  it('returns focus to the button that had it', () => {
+    const { launcher, root, all } = mountChat(['capture', 'chat'], 'bubble');
+    all()[1]!.focus();
+    all()[1]!.blur();
+    launcher.host.focus();
+    expect(root.activeElement).toBe(all()[1]);
+  });
+
+  it('opens a three-item menu upward when only two would fit below', () => {
+    const { launcher, root, all } = mountChat(['capture', 'annotation', 'chat']);
+    vi.spyOn(launcher.host, 'getBoundingClientRect').mockReturnValue({
+      bottom: window.innerHeight - 140,
+    } as DOMRect);
+    all().at(-1)!.click();
+    expect(root.querySelector('[role=menu]')!.getAttribute('data-side')).toBe('above');
+  });
+
   it('renders both styles inline in a container', () => {
     const slot = document.body.appendChild(document.createElement('nav'));
     const alone = mountChat(['chat'], 'menu', slot);

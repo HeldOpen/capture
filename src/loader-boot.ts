@@ -1,4 +1,5 @@
 // Keep the bootstrap small and independent of feature code.
+import { isChatLauncher, isWidgetMode } from './shared/modes';
 import { API_METHODS, drain, type QueuedCall } from './shared/queue';
 import type { WidgetMode, WidgetOptions, WidgetState, WidgetUser } from './types';
 
@@ -93,12 +94,11 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     data.features === undefined
       ? undefined
       : data.features.split(',').map((feature) => feature.trim());
-  const isFeature = (value: string) => ['capture', 'annotation', 'chat'].includes(value);
-  if (features && (!features.length || !features.every(isFeature))) {
+  if (features && (!features.length || !features.every(isWidgetMode))) {
     console.warn('[heldopen/capture] invalid data-features on the script tag');
     return null;
   }
-  if (data.mode !== undefined && !isFeature(data.mode)) {
+  if (data.mode !== undefined && !isWidgetMode(data.mode)) {
     console.warn('[heldopen/capture] invalid data-mode on the script tag');
     return null;
   }
@@ -107,7 +107,7 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     return null;
   }
   const chatLauncher = features?.includes('chat') ? data.chatLauncher : undefined;
-  if (chatLauncher !== undefined && chatLauncher !== 'menu' && chatLauncher !== 'bubble') {
+  if (chatLauncher !== undefined && !isChatLauncher(chatLauncher)) {
     console.warn('[heldopen/capture] invalid data-chat-launcher on the script tag');
     return null;
   }

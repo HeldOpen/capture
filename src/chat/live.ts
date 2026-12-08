@@ -23,6 +23,8 @@ export type LiveView = {
   render(): void;
   onUnread(): void;
   onMessageRefused(): void;
+  /** Storage no longer holds this chat: another tab changed it. */
+  onReplaced(): void;
   onFailed(): void;
 };
 
@@ -33,6 +35,7 @@ export type LiveView = {
 export class LiveChat {
   /** No agent has answered in time. */
   busy = false;
+  readonly chatId: string;
   private stopped = false;
   private connected = false;
   private stream = new AbortController();
@@ -45,6 +48,7 @@ export class LiveChat {
     private readonly store: ChatStore,
     private readonly view: LiveView,
   ) {
+    this.chatId = store.read()!.clientChatId;
     this.activity = reportActivity(
       client,
       () => view.isOpen(),
@@ -61,21 +65,24 @@ export class LiveChat {
     this.flush();
   }
 
-  send(body: string): void {
-    const chat = this.store.read();
+  /** False if the message was not taken. */
+  send(body: string): boolean {
+    const chat = this.mine();
     if (!chat?.token) {
-      return;
+      this.view.onReplaced();
+      return false;
     }
     const item = { clientId: crypto.randomUUID(), body };
     this.store.write({ ...chat, outbox: [...chat.outbox, item] });
     this.showPending(item.clientId, body);
     this.waitForAnswer();
     this.flush();
+    return true;
   }
 
   /** The panel is open: what it shows now counts as read. */
   seen(): void {
-    const chat = this.store.read();
+    const chat = this.mine();
     if (this.view.isOpen() && chat) {
       this.store.write({ ...chat, seenSeq: Number(this.view.state().lastSeq) });
     }
@@ -90,8 +97,14 @@ export class LiveChat {
     clearTimeout(this.retryTimer);
   }
 
+  /** The stored chat, if it is still this one: all tabs share the storage. */
+  private mine() {
+    const chat = this.store.read();
+    return chat?.clientChatId === this.chatId ? chat : null;
+  }
+
   private follow(): void {
-    const token = this.store.read()?.token;
+    const token = this.mine()?.token;
     this.stream.abort();
     this.stream = new AbortController();
     this.connected = false;
@@ -139,7 +152,7 @@ export class LiveChat {
 
   /** The stream answered with this chat's token, so StartChat need never be repeated. */
   private confirmStart(): void {
-    const chat = this.store.read();
+    const chat = this.mine();
     if (chat?.start) {
       this.store.write({ ...chat, start: undefined });
     }
@@ -171,15 +184,23 @@ export class LiveChat {
   }
 
   private flush(): void {
-    const token = this.store.read()?.token;
+    const chat = this.mine();
+    if (!chat) {
+      return;
+    }
     const apply = (event: ChatEvent) => {
+      if (this.stopped) {
+        return;
+      }
       this.view.apply(event);
       if (event.kind === 'dropped') {
         this.view.onMessageRefused();
       }
     };
     clearTimeout(this.retryTimer);
-    flushOutbox(this.client, this.store, apply).catch((error) => this.sendFailed(error, token));
+    flushOutbox(this.client, this.store, apply).catch((error) =>
+      this.sendFailed(error, chat.token),
+    );
   }
 
   private sendFailed(error: unknown, token: string | undefined): void {
@@ -206,13 +227,15 @@ export class LiveChat {
       return;
     }
     try {
-      const recovered = await recoverToken(this.client, this.store, token);
+      const recovered = await recoverToken(this.client, this.store, this.chatId, token);
       if (this.stopped) {
         return;
       }
       if (recovered) {
         this.follow();
         this.flush();
+      } else if (this.store.read()?.token) {
+        this.view.onReplaced();
       } else {
         this.finish();
       }
@@ -222,7 +245,9 @@ export class LiveChat {
   }
 
   private finish(): void {
-    this.store.clear();
+    if (this.mine()) {
+      this.store.clear();
+    }
     this.stop();
     this.view.apply({ kind: 'show', view: 'ended' });
   }

@@ -55,6 +55,10 @@ h2 {
 [data-role="line"][data-sending] {
   border-style: dashed;
 }
+[data-role="not-sent"] {
+  font-size: 12px;
+  color: var(--danger);
+}
 [data-role="who"] {
   font-size: 12px;
   font-weight: 600;

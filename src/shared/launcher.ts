@@ -3,10 +3,12 @@ import { BLOCK_ATTR, WIDGET_ROOT_ATTR } from './attrs';
 import type { ChatLauncher, WidgetMode, WidgetPosition, WidgetState } from '../types';
 import css from './launcher.css?inline';
 import { launcherStrings } from './launcher.strings';
-import { createChatIcon, createRing } from './ring';
+import { createChatIcon } from './chat-icon';
+import { createRing } from './ring';
+import { keepKeysInside } from './ui/keys';
 
-/** Space the two-item menu needs, with its offset and shadow. */
-const MENU_ROOM_PX = 120;
+/** Height of one menu item; one more of it covers the menu's padding, offset and shadow. */
+const MENU_ITEM_PX = 40;
 
 /** One feature selector for the widget; feature controllers own their overlays. */
 export class WidgetLauncher {
@@ -19,8 +21,10 @@ export class WidgetLauncher {
   /** The separate chat button of the `bubble` style. */
   private readonly bubble: HTMLButtonElement | null = null;
   private readonly chatOnly: boolean;
-  /** What the trigger and its menu offer: everything but a chat with its own bubble. */
+  /** The button focus returns to when the host element is focused. */
+  private focusTarget: HTMLButtonElement | null = null;
   private readonly strings: ReturnType<typeof launcherStrings>;
+  /** What the trigger and its menu offer: everything but a chat with its own bubble. */
   private readonly modes: readonly WidgetMode[];
   private readonly closeOnOutsidePress = (event: Event) => {
     if (!event.composedPath().includes(this.host)) {
@@ -55,7 +59,7 @@ export class WidgetLauncher {
     // redirect when the host itself took focus.
     this.host.addEventListener('focus', (event) => {
       if (event.composedPath()[0] === this.host) {
-        this.trigger.focus();
+        (this.focusTarget ?? this.trigger).focus();
       }
     });
     this.host.setAttribute('data-position', position);
@@ -116,9 +120,7 @@ export class WidgetLauncher {
       });
       group.append(this.bubble);
     }
-    for (const type of ['keydown', 'keyup', 'keypress']) {
-      group.addEventListener(type, (event) => event.stopPropagation());
-    }
+    keepKeysInside(group);
     root.append(group);
     (container ?? document.body).append(this.host);
     this.render();
@@ -158,6 +160,9 @@ export class WidgetLauncher {
     button.setAttribute('data-role', role);
     button.setAttribute('part', role);
     button.append(icon);
+    button.addEventListener('focus', () => {
+      this.focusTarget = button;
+    });
     if (this.embedded) {
       const label = document.createElement('span');
       label.setAttribute('part', 'label');
@@ -220,7 +225,8 @@ export class WidgetLauncher {
   /** Open toward the side of the viewport with room, so an embedded launcher near either edge still works. */
   private placeMenu(): void {
     const roomBelow = window.innerHeight - this.host.getBoundingClientRect().bottom;
-    this.menu?.setAttribute('data-side', roomBelow > MENU_ROOM_PX ? 'below' : 'above');
+    const needed = (this.items.length + 1) * MENU_ITEM_PX;
+    this.menu?.setAttribute('data-side', roomBelow > needed ? 'below' : 'above');
   }
 
   /** While the menu or the widget is open the ring stays closed: it is the held-open state. */

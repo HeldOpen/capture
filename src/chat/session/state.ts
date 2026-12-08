@@ -23,6 +23,8 @@ export type Line = {
   body: string;
   at: Date;
   sending?: boolean;
+  /** The chat ended before the server took it. */
+  failed?: boolean;
 };
 
 export type ChatState = {
@@ -68,7 +70,7 @@ export function reduce(state: ChatState, event: ChatEvent): ChatState {
         ? { ...state, view: 'reconnecting', agentTyping: false }
         : state;
     case 'show':
-      return { ...state, view: event.view };
+      return event.view === 'ended' ? ended(state) : { ...state, view: event.view };
   }
 }
 
@@ -100,10 +102,17 @@ function applyFrame(state: ChatState, event: WatchResponse['event']): ChatState 
           : { ...state, agentTyping: event.value.typing },
       );
     case 'ended':
-      return { ...state, view: 'ended', agentTyping: false };
+      return ended(state);
     default:
       return streaming(state);
   }
+}
+
+function ended(state: ChatState): ChatState {
+  const lines = state.lines.map((line) =>
+    line.sending ? { ...line, sending: false, failed: true } : line,
+  );
+  return { ...state, view: 'ended', lines, agentTyping: false };
 }
 
 /** A frame proves the stream is up; whether an agent has appeared picks the view. */

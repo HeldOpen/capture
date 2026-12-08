@@ -60,23 +60,38 @@ describe('a refused token', () => {
   it('is replaced by the one another tab stored', async () => {
     const { client, store, rpc } = setup(async () => response('unused'));
     store.write({ ...newChat(), token: 'newer' });
-    await expect(recoverToken(client, store, 'older')).resolves.toBe(true);
+    await expect(recoverToken(client, store, store.read()!.clientChatId, 'older')).resolves.toBe(
+      true,
+    );
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('restarts a pending start once, then gives up', async () => {
     const { client, store, rpc } = setup(async () => response('t2'));
-    store.write({ ...newChat(), token: 't1', start });
-    await expect(recoverToken(client, store, 't1')).resolves.toBe(true);
-    await expect(recoverToken(client, store, 't2')).resolves.toBe(false);
+    const chat = { ...newChat(), token: 't1', start };
+    store.write(chat);
+    await expect(recoverToken(client, store, chat.clientChatId, 't1')).resolves.toBe(true);
+    await expect(recoverToken(client, store, chat.clientChatId, 't2')).resolves.toBe(false);
     expect(rpc).toHaveBeenCalledOnce();
     expect(store.read()).toBeNull();
   });
 
+  it('leaves another chat alone, whether newer or another person’s', async () => {
+    const { client, store, rpc } = setup(async () => response('unused'));
+    store.write({ ...newChat(), token: 'other' });
+    await expect(recoverToken(client, store, 'mine', 't1')).resolves.toBe(false);
+    expect(store.read()?.token).toBe('other');
+    chatStorage('site', () => 'a@example.com').write({ ...newChat(), token: 'theirs' });
+    await expect(recoverToken(client, store, 'mine', 't1')).resolves.toBe(false);
+    expect(chatStorage('site', () => 'a@example.com').read()?.token).toBe('theirs');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('clears a chat that cannot be restarted', async () => {
     const { client, store } = setup(async () => response('unused'));
-    store.write({ ...newChat(), token: 't1' });
-    await expect(recoverToken(client, store, 't1')).resolves.toBe(false);
+    const chat = { ...newChat(), token: 't1' };
+    store.write(chat);
+    await expect(recoverToken(client, store, chat.clientChatId, 't1')).resolves.toBe(false);
     expect(store.read()).toBeNull();
   });
 
@@ -84,8 +99,9 @@ describe('a refused token', () => {
     const { client, store } = setup(async () => {
       throw new Error('offline');
     });
-    store.write({ ...newChat(), token: 't1', start });
-    await expect(recoverToken(client, store, 't1')).rejects.toThrow();
+    const chat = { ...newChat(), token: 't1', start };
+    store.write(chat);
+    await expect(recoverToken(client, store, chat.clientChatId, 't1')).rejects.toThrow();
     expect(store.read()?.token).toBe('t1');
   });
 });

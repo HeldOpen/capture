@@ -15,7 +15,13 @@ const api = vi.hoisted(() => ({
   ackMessages: vi.fn(),
   endChat: vi.fn(),
 }));
-vi.mock('./api/client', () => ({ createChatClient: () => api }));
+let tokenInUse: () => string | undefined;
+vi.mock('./api/client', () => ({
+  createChatClient: (_base: string, _key: string, token: typeof tokenInUse) => {
+    tokenInUse = token;
+    return api;
+  },
+}));
 
 type Event = ReturnType<typeof frame>;
 /** The live stream, fed by the test. */
@@ -54,14 +60,14 @@ const config = {
 const onUnread = vi.fn();
 const onClose = vi.fn();
 let controller: ReturnType<typeof createChatController>;
-const create = () =>
+const create = (user?: { email: string }) =>
   createChatController({
     baseUrl: 'https://h.example',
     siteKey: 'site',
     position: 'bottom-left',
     bottomOffset: 16,
     lang: 'en',
-    user: undefined,
+    user,
     hostContext: () => ({}),
     onUnread,
     onClose,
@@ -268,5 +274,142 @@ describe('a running chat', () => {
     await open();
     $('close').click();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+const pending = (extra: object = {}) => ({
+  ...newChat(),
+  start: { name: 'Sam', email: '', message: 'old problem', clientMessageId: 'm', pageUrl: 'p' },
+  ...extra,
+});
+
+describe('a start left unanswered by a reload', () => {
+  it.each(['CHAT_NAME_REQUIRED', 'CHAT_START_EXPIRED', 'CHAT_ORIGIN_DENIED'])(
+    'shows the form with what was typed after %s',
+    async (code) => {
+      store().write(pending());
+      api.startChat.mockRejectedValue(refusal(code));
+      await open();
+      expect($('submit').textContent).toBe('Start chat');
+      expect($<HTMLTextAreaElement>('message-field').value).toBe('old problem');
+      expect($<HTMLInputElement>('name-field').value).toBe('Sam');
+      expect(store().read()).toBeNull();
+    },
+  );
+
+  it('offers a retry while the server is unreachable', async () => {
+    store().write(pending());
+    api.startChat.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await open();
+    expect(visible('retry')).toBe(true);
+    expect(store().read()?.start).toBeDefined();
+  });
+});
+
+describe('late identification', () => {
+  it('shows the stored chat in place of the form', async () => {
+    chatStorage('site', () => 'a@b.co').write({ ...newChat(), token: 't' });
+    await open();
+    expect($('submit').textContent).toBe('Start chat');
+    controller.identify({ email: 'a@b.co' });
+    push(received(1, 'earlier', 'agent'));
+    await settle();
+    expect(visible('log')).toBe(true);
+    expect(visible('submit')).toBe(false);
+  });
+
+  it('reaches the agent even when it happened before the chat was running', async () => {
+    store().write({ ...newChat(), token: 't' });
+    controller.destroy();
+    controller = create({ email: 'a@b.co' });
+    controller.resume();
+    await settle();
+    expect(api.updateVisitor).toHaveBeenCalledWith({ email: 'a@b.co' });
+    controller.destroy();
+    controller = create({ email: 'a@b.co' });
+    controller.resume();
+    await settle();
+    expect(api.updateVisitor).toHaveBeenCalledOnce();
+  });
+});
+
+describe('another tab', () => {
+  const running = async () => {
+    await open();
+    await startFromForm();
+    push(heartbeat());
+    await settle();
+  };
+  const replaceChat = () => store().write({ ...newChat(), token: 'second' });
+
+  it('is not written to or cleared by a tab left on the old chat', async () => {
+    await running();
+    replaceChat();
+    push(frame({ event: { case: 'ended', value: {} } }));
+    await settle();
+    expect(store().read()?.token).toBe('second');
+  });
+
+  it('is joined, keeping the draft, when the old tab sends', async () => {
+    await running();
+    replaceChat();
+    $<HTMLTextAreaElement>('composer').value = 'still there?';
+    $('send').click();
+    await settle();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect($<HTMLTextAreaElement>('composer').value).toBe('still there?');
+    expect($('log').textContent).not.toContain('help');
+    expect(api.watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('is joined instead of overwritten by “Start new chat” or a stale form', async () => {
+    await open();
+    replaceChat();
+    api.sendMessage.mockImplementation(async ({ clientMessageId, body }) => ({
+      message: message(2, body, 'visitor', clientMessageId),
+    }));
+    await startFromForm('my text');
+    expect(api.startChat).not.toHaveBeenCalled();
+    expect(api.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ body: 'my text' }));
+  });
+
+  it('does not lend its token to the old tab', async () => {
+    await running();
+    replaceChat();
+    expect(tokenInUse()).toBeUndefined();
+  });
+
+  it('survives “End chat” in the old tab', async () => {
+    await running();
+    replaceChat();
+    $('end').click();
+    await settle();
+    expect(api.endChat).not.toHaveBeenCalled();
+    expect(store().read()?.token).toBe('second');
+  });
+});
+
+describe('leaving a message', () => {
+  it('cannot be sent twice by reopening, and keeps its confirmation', async () => {
+    api.getChatConfig.mockResolvedValue({ ...config, available: false });
+    let answer = (_: Response) => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    await open();
+    $<HTMLInputElement>('email-field').value = 'a@b.co';
+    await startFromForm();
+    controller.close();
+    controller.open();
+    await settle();
+    expect($<HTMLButtonElement>('submit').disabled).toBe(true);
+    answer(new Response('{}', { status: 201 }));
+    await settle();
+    controller.close();
+    controller.open();
+    await settle();
+    expect($('status').textContent).toContain('Message sent');
+    vi.unstubAllGlobals();
   });
 });

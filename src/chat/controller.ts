@@ -7,11 +7,13 @@ import { leaveMessage } from './offline';
 import { startChat } from './session/start';
 import { type ChatEvent, type ChatView, initialChat, reduce } from './session/state';
 import { chatStorage, newChat, type StoredChat } from './session/storage';
-import { type ChatForm, type ChatNotice, ChatUi, type VisitorEntry } from './ui';
+import { type ChatFields, type ChatNotice, ChatUi, type VisitorEntry } from './ui';
 import { chatStrings } from './ui/strings';
 
 /** Refusals to start that mean "nobody to chat with": offer to leave a message. */
 const NOBODY_THERE = ['CHAT_NO_AGENT', 'CHAT_FLAG_OFF', 'CHAT_SITE_DISABLED'];
+/** Refusals that the same request may get past later. */
+const TRANSIENT = ['CHAT_RATE_LIMITED', 'CHAT_UNAVAILABLE'];
 
 export type ChatController = {
   resume(): void;
@@ -37,9 +39,13 @@ export function createChatController(config: {
   const strings = chatStrings(config.lang);
   let user = config.user;
   const store = chatStorage(config.siteKey, () => user?.email);
-  const client = createChatClient(config.baseUrl, config.siteKey, () => store.read()?.token);
+  const client = createChatClient(config.baseUrl, config.siteKey, () => {
+    const chat = store.read();
+    // Never speak with the token of a chat this tab is not showing.
+    return chat && (!live || chat.clientChatId === live.chatId) ? chat.token : undefined;
+  });
   let state = initialChat;
-  let form: ChatForm | null = null;
+  let fields: ChatFields | null = null;
   let notice: Omit<ChatNotice, 'busy' | 'askEmail'> = {};
   let live: LiveChat | null = null;
   let resumed = false;
@@ -48,19 +54,36 @@ export function createChatController(config: {
   let destroyed = false;
 
   const ui = new ChatUi(config, {
-    onStart: (entry) => void start(chatFor(entry), true),
+    onStart: (entry) => {
+      // Another tab started one meanwhile: say it there instead of replacing that chat.
+      if (store.read()?.token) {
+        attach();
+        live?.send(entry.message);
+      } else {
+        void start(chatFor(entry), true);
+      }
+    },
     onSend: (body) => {
       notice = {};
-      live?.send(body);
+      return live?.send(body) ?? false;
     },
     onLeaveMessage: (entry) => void leave(entry),
-    onEmail: (email) => void saveVisitor({ email }),
+    onEmail: (email) =>
+      void saveVisitor({ email }).catch(() => {
+        notice = { error: strings.failed };
+        render();
+      }),
     onEnd: () => void end(),
     onNewChat: () => {
-      live?.stop();
-      live = null;
-      store.clear();
-      state = initialChat;
+      const stored = store.read();
+      if (stored?.token && stored.clientChatId !== live?.chatId) {
+        attach();
+        return;
+      }
+      if (stored) {
+        store.clear();
+      }
+      reset();
       void loadConfig();
     },
     onRetry: () => {
@@ -75,10 +98,10 @@ export function createChatController(config: {
     if (destroyed) {
       return;
     }
-    const busy = live?.busy === true && state.view === 'waiting';
+    const busy = live?.busy === true && (state.view === 'waiting' || state.view === 'live');
     const askEmail =
-      busy && !store.read()?.hasEmail && form !== null && form.emailMode !== ChatFieldMode.OFF;
-    ui.render(state, form, { ...notice, busy, askEmail });
+      busy && !store.read()?.hasEmail && fields !== null && fields.emailMode !== ChatFieldMode.OFF;
+    ui.render(state, fields, { ...notice, busy, askEmail });
   }
   function apply(event: ChatEvent): void {
     state = reduce(state, event);
@@ -104,6 +127,20 @@ export function createChatController(config: {
     }
   }
 
+  /** Forgets what is shown, without touching the stored chat. */
+  function reset(): void {
+    live?.stop();
+    live = null;
+    state = initialChat;
+  }
+
+  /** Shows the stored chat from its beginning. */
+  function attach(): void {
+    reset();
+    show('loading');
+    goLive();
+  }
+
   function goLive(): void {
     live?.stop();
     live = new LiveChat(client, store, {
@@ -117,25 +154,34 @@ export function createChatController(config: {
         render();
       },
       onFailed: () => show('error'),
+      onReplaced: () => {
+        if (store.read()?.token) {
+          attach();
+        } else {
+          live?.stop();
+          show('ended');
+        }
+      },
     });
     live.connect();
-    if (!form) {
+    introduce();
+    if (!fields) {
       // Only to learn whether an email may be asked for; the chat works without it.
-      void loadForm().then(render, () => {});
+      void loadFields().then(render, () => {});
     }
   }
 
-  async function loadForm() {
+  async function loadFields() {
     const response = await client.getChatConfig({});
     const prefill = { name: user?.name ?? '', email: user?.email ?? '' };
-    form = { nameMode: response.nameMode, emailMode: response.emailMode, prefill };
+    fields = { nameMode: response.nameMode, emailMode: response.emailMode, prefill };
     return response;
   }
 
   async function loadConfig(): Promise<void> {
     show('loading');
     try {
-      const { enabled, available } = await loadForm();
+      const { enabled, available } = await loadFields();
       show(enabled && available ? 'prechat' : 'offline');
     } catch {
       show('error');
@@ -151,7 +197,7 @@ export function createChatController(config: {
         ? unanswered.start.clientMessageId
         : crypto.randomUUID();
     const start = { name, email, message, clientMessageId, pageUrl: location.href };
-    return { ...unanswered, start };
+    return { ...unanswered, start, introduced: user?.email };
   }
 
   async function start(chat: StoredChat, fromForm: boolean): Promise<void> {
@@ -167,28 +213,45 @@ export function createChatController(config: {
       goLive();
     } catch (error) {
       if (!destroyed) {
-        await startFailed(errorCode(error) ?? '', fromForm);
+        await startFailed(errorCode(error), chat, fromForm);
       }
     }
   }
 
-  async function startFailed(code: string, fromForm: boolean): Promise<void> {
-    const nobody = NOBODY_THERE.includes(code);
-    if (nobody || code === 'CHAT_MESSAGE_INVALID') {
+  async function startFailed(
+    code: string | undefined,
+    chat: StoredChat,
+    fromForm: boolean,
+  ): Promise<void> {
+    const transient = !code || TRANSIENT.includes(code);
+    // A refused request would be refused again, also after a reload.
+    const stored = store.read();
+    if (!transient && stored && !stored.token) {
       store.clear();
     }
     // The site may have changed which fields it requires since the form was drawn.
-    if (!form || code === 'CHAT_NAME_REQUIRED' || code === 'CHAT_EMAIL_REQUIRED') {
-      await loadForm().catch(() => {});
+    if (!fields || code === 'CHAT_NAME_REQUIRED' || code === 'CHAT_EMAIL_REQUIRED') {
+      await loadFields().catch(() => {});
     }
-    if (nobody && form) {
-      show('offline');
-    } else if (fromForm) {
-      const error = code === 'CHAT_MESSAGE_INVALID' ? strings.messageRefused : strings.failed;
-      show('prechat', { error });
-    } else {
+    if (!fields || (transient && !fromForm)) {
       show('error');
+      return;
     }
+    if (!fromForm) {
+      // After a reload nothing is typed yet: bring back what the refused request said.
+      const { name, email, message } = chat.start!;
+      fields = { ...fields, prefill: { name, email, message } };
+    }
+    showRefusal(code);
+  }
+
+  function showRefusal(code: string | undefined): void {
+    if (code && NOBODY_THERE.includes(code)) {
+      show('offline');
+      return;
+    }
+    const error = code === 'CHAT_MESSAGE_INVALID' ? strings.messageRefused : strings.failed;
+    show('prechat', { error });
   }
 
   async function leave(entry: VisitorEntry): Promise<void> {
@@ -197,21 +260,32 @@ export function createChatController(config: {
     show('offline', result.ok ? { sent: true } : { error: strings.failed });
   }
 
-  async function saveVisitor(visitor: { email: string; name?: string }): Promise<void> {
-    try {
-      await client.updateVisitor(visitor);
-      const chat = store.read();
-      if (chat) {
-        store.write({ ...chat, hasEmail: true });
-      }
-      render();
-    } catch {
-      notice = { error: strings.failed };
-      render();
+  /** Tells the agent who an identified visitor is, once per chat and email. */
+  function introduce(): void {
+    const chat = store.read();
+    if (!user || !chat?.token || chat.introduced === user.email) {
+      return;
     }
+    const { email, name } = user;
+    // Best effort: the next time the chat goes live tries again.
+    void saveVisitor(name ? { email, name } : { email }).catch(() => {});
+  }
+
+  async function saveVisitor(visitor: { email: string; name?: string }): Promise<void> {
+    const chatId = store.read()?.clientChatId;
+    await client.updateVisitor(visitor);
+    const chat = store.read();
+    if (chat && chat.clientChatId === chatId) {
+      store.write({ ...chat, hasEmail: true, introduced: user?.email });
+    }
+    render();
   }
 
   async function end(): Promise<void> {
+    if (live && store.read()?.clientChatId !== live.chatId) {
+      attach();
+      return;
+    }
     try {
       await client.endChat({});
     } catch (error) {
@@ -234,7 +308,7 @@ export function createChatController(config: {
       }
       isOpen = true;
       // Agents may have arrived since the panel last said nobody was there.
-      if (state.view === 'offline') {
+      if (state.view === 'offline' && !notice.pending && !notice.sent) {
         void loadConfig();
       }
       ui.setOpen(true);
@@ -245,14 +319,13 @@ export function createChatController(config: {
     suspend: close,
     identify(next) {
       user = next;
-      if (form) {
-        form = { ...form, prefill: { name: next.name ?? '', email: next.email } };
+      if (fields) {
+        fields = { ...fields, prefill: { name: next.name ?? '', email: next.email } };
       }
-      if (live && store.read()?.token) {
-        const { email, name } = next;
-        void saveVisitor(name ? { email, name } : { email });
+      if (live) {
+        introduce();
       } else if (store.read()?.token) {
-        goLive();
+        attach();
       }
     },
     setBottomOffset: (px) => ui.setBottomOffset(px),

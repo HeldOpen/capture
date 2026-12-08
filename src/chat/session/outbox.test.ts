@@ -36,6 +36,15 @@ describe('outbox', () => {
     expect(apply).toHaveBeenCalledTimes(2);
   });
 
+  it('does not miss a message queued as an earlier flush finishes', async () => {
+    const { client, store, sent } = setup(() => {});
+    store.write({ ...store.read()!, outbox: [] });
+    const first = flushOutbox(client, store, vi.fn());
+    store.write({ ...store.read()!, outbox: [{ clientId: 'c', body: 'late' }] });
+    await Promise.all([first, flushOutbox(client, store, vi.fn())]);
+    expect(sent).toEqual(['late']);
+  });
+
   it('keeps the message and stops when the server is unreachable', async () => {
     const { client, store, sendMessage } = setup(() => {
       throw new ConnectError('down', Code.Unavailable);

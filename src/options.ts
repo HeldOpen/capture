@@ -1,4 +1,5 @@
 import { DEFAULT_HOTKEY } from './shared/hotkey';
+import { isChatLauncher, isWidgetMode, WIDGET_MODES } from './shared/modes';
 import type { ChatLauncher, WidgetMode, WidgetOptions, WidgetPosition } from './types';
 
 export type ResolvedWidgetOptions = {
@@ -37,19 +38,13 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
     throw new Error('init(): baseUrl must be an absolute http(s) URL.');
   }
   const features = input.features ?? ['capture'];
-  if (
-    !Array.isArray(features) ||
-    features.length === 0 ||
-    features.some((mode) => !['capture', 'annotation', 'chat'].includes(mode))
-  ) {
+  if (!Array.isArray(features) || features.length === 0 || !features.every(isWidgetMode)) {
     throw new Error(
       'init(): features must be a non-empty array containing capture, annotation and/or chat.',
     );
   }
   const modes = [...new Set(features)] as WidgetMode[];
-  const initialMode =
-    input.initialMode ??
-    (['capture', 'annotation', 'chat'] as const).find((mode) => modes.includes(mode))!;
+  const initialMode = input.initialMode ?? WIDGET_MODES.find((mode) => modes.includes(mode))!;
   if (!modes.includes(initialMode)) {
     throw new Error('init(): initialMode must be an enabled feature.');
   }
@@ -72,7 +67,7 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
 }
 
 function resolveChatLauncher(value: unknown = 'menu'): ChatLauncher {
-  if (value !== 'menu' && value !== 'bubble') {
+  if (!isChatLauncher(value)) {
     throw new Error("init(): chat.launcher must be 'menu' or 'bubble'.");
   }
   return value;

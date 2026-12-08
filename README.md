@@ -203,9 +203,12 @@ ordinary report and answered by email.
 A content security policy must permit `https://app.heldopen.com` in
 `connect-src`. To survive reloads, the browser's `localStorage` keeps, under
 `ho-chat:<siteKey>`: the chat's access token and id, the identified person's
-email, messages not yet delivered, the first message until the chat is
-confirmed, and how far the visitor has read. The transcript is not stored. It
-is cleared when the chat ends or the person logs out.
+email, messages not yet delivered, how far the visitor has read and, until the
+chat is confirmed, the first message with the name, email and page URL sent
+with it. The transcript is not stored. It is cleared when the chat ends or on
+`identify(null)`. Call that when someone logs out, also if logging out reloads
+the page (in React, change `user` to `null` without unmounting the provider);
+otherwise the data stays in the browser, though nobody else is shown it.
 
 ## Launcher and theming
 

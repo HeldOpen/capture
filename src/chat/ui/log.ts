@@ -27,6 +27,9 @@ export class MessageLog {
       const node = previous.get(key) ?? this.build(line);
       added ||= !previous.has(key);
       node.toggleAttribute('data-sending', line.sending === true);
+      if (line.failed && !node.querySelector('[data-role=not-sent]')) {
+        node.append(element('span', 'not-sent', this.strings.notSent));
+      }
       this.nodes.set(key, node);
       previous.delete(key);
       if (this.root.children[index] !== node) {

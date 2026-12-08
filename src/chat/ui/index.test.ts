@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatFieldMode } from '../api/gen/heldopen/v1/chat_pb';
 import { type ChatState, initialChat, type Line } from '../session/state';
-import { type ChatForm, type ChatHandlers, type ChatNotice, ChatUi } from './index';
+import { type ChatFields, type ChatHandlers, type ChatNotice, ChatUi } from './index';
 
 const handlers = {
   onStart: vi.fn(),
@@ -13,7 +13,7 @@ const handlers = {
   onRetry: vi.fn(),
   onClose: vi.fn(),
 } satisfies ChatHandlers;
-const optional: ChatForm = {
+const optional: ChatFields = {
   nameMode: ChatFieldMode.OPTIONAL,
   emailMode: ChatFieldMode.OPTIONAL,
   prefill: { name: '', email: '' },
@@ -185,7 +185,64 @@ describe('visitor form', () => {
   });
 });
 
+describe('focus', () => {
+  it('is not taken from the page or from the email field when the view changes', () => {
+    render({ view: 'waiting' }, optional, { busy: true, askEmail: true });
+    field('followup').focus();
+    render({ view: 'live' }, optional, { busy: true, askEmail: true });
+    expect(ui.host.shadowRoot!.activeElement).toBe(field('followup'));
+    const page = document.body.appendChild(document.createElement('input'));
+    page.focus();
+    render({ view: 'ended' });
+    expect(document.activeElement).toBe(page);
+  });
+
+  it('follows a control that disappears', () => {
+    render({ view: 'prechat' });
+    field('message').value = 'help';
+    $('submit').click();
+    render({ view: 'waiting' });
+    expect(ui.host.shadowRoot!.activeElement).toBe($('composer'));
+  });
+});
+
 describe('panel', () => {
+  it('does not close on the Escape that cancels a composition', () => {
+    render({ view: 'live' });
+    press($('composer'), 'Escape', { isComposing: true });
+    expect(handlers.onClose).not.toHaveBeenCalled();
+  });
+
+  it('starts the next chat with an empty message', () => {
+    render({ view: 'prechat' });
+    field('message').value = 'help';
+    render({ view: 'waiting' });
+    render({ view: 'prechat' });
+    expect(field('message').value).toBe('');
+  });
+
+  it('keeps a draft the chat could not take', () => {
+    handlers.onSend.mockReturnValueOnce(false);
+    render({ view: 'live' });
+    $<HTMLTextAreaElement>('composer').value = 'hello';
+    $('send').click();
+    expect($<HTMLTextAreaElement>('composer').value).toBe('hello');
+  });
+
+  it('says what was not sent, and says busy when an assigned agent stays silent', () => {
+    render({ view: 'live', agentName: 'Ada' }, optional, { busy: true, askEmail: false });
+    expect($('status').textContent).toContain('busy');
+    const unsent = { clientId: 'c', from: 'visitor' as const, name: '', body: 'x', at: new Date() };
+    render({ view: 'ended', lines: [{ ...unsent, sending: true }] });
+    render({ view: 'ended', lines: [{ ...unsent, failed: true }] });
+    expect($('log').textContent).toContain('Not sent');
+  });
+
+  it('offers a new chat after a left message', () => {
+    render({ view: 'offline' }, optional, { ...quiet, sent: true });
+    expect(shown($('new-chat'))).toBe(true);
+  });
+
   it('asks a waiting visitor for an email', () => {
     render({ view: 'waiting' }, optional, { busy: true, askEmail: true });
     expect($('status').textContent).toContain('busy');

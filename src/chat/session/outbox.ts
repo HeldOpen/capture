@@ -15,7 +15,10 @@ export function flushOutbox(
   store: ChatStore,
   apply: (event: ChatEvent) => void,
 ): Promise<void> {
-  return oneFlush(store, () => sendAll(client, store, apply));
+  return oneFlush(store, () => sendAll(client, store, apply)).then(() =>
+    // A message queued while the shared run was finishing needs one of its own.
+    store.read()?.outbox.length ? flushOutbox(client, store, apply) : undefined,
+  );
 }
 
 async function sendAll(

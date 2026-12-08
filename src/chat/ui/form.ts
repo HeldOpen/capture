@@ -6,10 +6,11 @@ import type { ChatStrings } from './strings';
 /** Same limit as the server's, so a long message is stopped while typing. */
 export const MAX_MESSAGE_LENGTH = 4000;
 
-export type ChatForm = {
+/** What the site asks of a visitor, and what is already known. */
+export type ChatFields = {
   nameMode: ChatFieldMode;
   emailMode: ChatFieldMode;
-  prefill: { name: string; email: string };
+  prefill: { name: string; email: string; message?: string };
 };
 export type VisitorEntry = { name: string; email: string; message: string };
 
@@ -23,7 +24,7 @@ export class VisitorForm {
   private readonly email = field(document.createElement('input'), 'email');
   private readonly message = field(document.createElement('textarea'), 'message');
   private readonly submit = element('button', 'submit');
-  private form: ChatForm | null = null;
+  private fields: ChatFields | null = null;
   private offline = false;
 
   constructor(
@@ -42,23 +43,26 @@ export class VisitorForm {
       event.preventDefault();
       const entry = this.validEntry();
       if (entry) {
+        // The submit button is disabled while sending, which would drop focus.
+        this.message.input.focus();
         onSubmit(entry, this.offline);
       }
     });
   }
 
-  show(form: ChatForm, offline: boolean, pending: boolean): void {
-    this.form = form;
+  show(fields: ChatFields, offline: boolean, pending: boolean): void {
+    this.fields = fields;
     this.offline = offline;
     const label = (text: string, mode: ChatFieldMode) =>
       mode === ChatFieldMode.REQUIRED ? text : `${text} ${this.strings.optional}`;
-    this.name.row.hidden = form.nameMode === ChatFieldMode.OFF;
-    this.name.setLabel(label(this.strings.name, form.nameMode));
+    this.name.row.hidden = fields.nameMode === ChatFieldMode.OFF;
+    this.name.setLabel(label(this.strings.name, fields.nameMode));
     this.email.row.hidden = this.emailMode() === ChatFieldMode.OFF;
     this.email.setLabel(label(this.strings.email, this.emailMode()));
     this.message.setLabel(this.strings.message);
-    this.name.input.value ||= form.prefill.name;
-    this.email.input.value ||= form.prefill.email;
+    this.name.input.value ||= fields.prefill.name;
+    this.email.input.value ||= fields.prefill.email;
+    this.message.input.value ||= fields.prefill.message ?? '';
     this.submit.textContent = offline ? this.strings.leaveMessage : this.strings.start;
     this.submit.disabled = pending;
   }
@@ -76,7 +80,7 @@ export class VisitorForm {
 
   /** An answer by email is the point of leaving a message. */
   private emailMode(): ChatFieldMode {
-    return this.offline ? ChatFieldMode.REQUIRED : this.form!.emailMode;
+    return this.offline ? ChatFieldMode.REQUIRED : this.fields!.emailMode;
   }
 
   /** The trimmed values, or null after marking each field that needs work. */
@@ -92,7 +96,7 @@ export class VisitorForm {
       mode === ChatFieldMode.REQUIRED && !text;
     const badEmail = entry.email ? !isEmail(entry.email) : required(this.emailMode(), '');
     const errors = [
-      [this.name, required(this.form!.nameMode, entry.name) ? this.strings.nameRequired : ''],
+      [this.name, required(this.fields!.nameMode, entry.name) ? this.strings.nameRequired : ''],
       [this.email, badEmail ? this.strings.emailInvalid : ''],
       [this.message, entry.message ? '' : this.strings.messageRequired],
     ] as const;

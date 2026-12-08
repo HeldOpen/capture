@@ -73,6 +73,19 @@ describe('chat state', () => {
     expect(reduce(ended, { kind: 'lost' }).view).toBe('ended');
   });
 
+  it('marks what never left as not sent once the chat is over', () => {
+    const queued = reduce(waiting, {
+      kind: 'queued',
+      line: { clientId: 'c1', from: 'visitor', name: '', body: 'x', at: new Date(), sending: true },
+    });
+    for (const over of [
+      reduce(queued, { kind: 'show', view: 'ended' }),
+      reduce(queued, { kind: 'watch', event: frame({ event: { case: 'ended', value: {} } }) }),
+    ]) {
+      expect(over.lines[0]).toMatchObject({ sending: false, failed: true });
+    }
+  });
+
   it('removes a refused line', () => {
     const queued = reduce(waiting, {
       kind: 'queued',

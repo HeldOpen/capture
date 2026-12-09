@@ -28,8 +28,6 @@ export function buildControls(
       ['both', 'Capture and annotation'],
       ['capture', 'Capture only'],
       ['annotation', 'Annotation only'],
-      ['chat', 'Chat only'],
-      ['all', 'Capture, annotation and chat'],
     ],
     settings.features,
     (value) => apply({ features: value as Settings['features'] }),
@@ -109,8 +107,6 @@ export function buildControls(
   report.addEventListener('click', () => actions.openWidget('capture'));
   const annotate = el('button', { type: 'button' }, 'Open annotation');
   annotate.addEventListener('click', () => actions.openWidget('annotation'));
-  const chat = el('button', { type: 'button' }, 'Open chat');
-  chat.addEventListener('click', () => actions.openWidget('chat'));
   const clear = el('button', { type: 'button' }, 'Clear upload log');
   clear.addEventListener('click', () => void clearMockLog());
 
@@ -127,7 +123,7 @@ export function buildControls(
     contextError,
     fault,
     latency,
-    el('div', { className: 'insp-row' }, report, annotate, chat, clear),
+    el('div', { className: 'insp-row' }, report, annotate, clear),
   );
 }
 

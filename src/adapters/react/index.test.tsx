@@ -72,7 +72,12 @@ describe('WidgetProvider', () => {
     act(() => root.render(<WidgetProvider {...options} user={undefined} />));
     act(() => root.render(<WidgetProvider {...options} user={ada} />));
     act(() => root.render(<WidgetProvider {...options} user={null} />));
-    expect(calls).toEqual(['init:hoc_abc', 'identify:ada@example.com', 'context:{}', 'identify:null']);
+    expect(calls).toEqual([
+      'init:hoc_abc',
+      'identify:ada@example.com',
+      'context:{}',
+      'identify:null',
+    ]);
   });
 
   it('identifies then supplies context, clears identity on logout, and can restart', () => {

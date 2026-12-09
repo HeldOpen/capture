@@ -168,40 +168,30 @@ export function subscribe(listener: (state: WidgetState) => void): () => void {
   };
 }
 
-function preferredMode(session: WidgetSession): WidgetMode {
-  const { features, initialMode } = session.options;
-  if (
-    features.includes('annotation') &&
-    new URLSearchParams(location.search).get('ho-annotation') === '1'
-  ) {
-    return 'annotation';
-  }
-  return initialMode;
-}
-
-function selectPreferredMode(session: WidgetSession): void {
-  const mode = preferredMode(session);
-  session.isOpen = mode === 'annotation';
-  publishState(mode, 'idle');
-}
-
 function startSession(): void {
   if (activeSession || !configuration || !reporter) {
     return;
   }
 
+  let mode = configuration.initialMode;
+  if (
+    configuration.features.includes('annotation') &&
+    new URLSearchParams(location.search).get('ho-annotation') === '1'
+  ) {
+    mode = 'annotation';
+  }
   const session: WidgetSession = {
     options: configuration,
     reporter,
     mounted: false,
-    isOpen: false,
+    isOpen: mode === 'annotation',
     launcher: null,
     hotkeyListener: null,
     features: {},
     loads: {},
   };
   activeSession = session;
-  selectPreferredMode(session);
+  publishState(mode, 'idle');
   void mountSession(session);
 }
 
@@ -216,7 +206,16 @@ async function mountSession(session: WidgetSession): Promise<void> {
       return;
     }
 
-    createLauncher(session);
+    if (session.options.launcher) {
+      session.launcher = new WidgetLauncher(
+        session.options.position,
+        session.options.features,
+        pageLang(),
+        open,
+        close,
+        findLauncherContainer(session.options.launcherContainer),
+      );
+    }
     session.mounted = true;
     window.addEventListener('resize', positionFeatures);
     installHotkey(session);
@@ -228,21 +227,6 @@ async function mountSession(session: WidgetSession): Promise<void> {
       stopSession();
     }
   }
-}
-
-function createLauncher(session: WidgetSession): void {
-  session.launcher?.destroy();
-  if (!session.options.launcher) {
-    return;
-  }
-  session.launcher = new WidgetLauncher(
-    session.options.position,
-    session.options.features,
-    pageLang(),
-    open,
-    close,
-    findLauncherContainer(session.options.launcherContainer),
-  );
 }
 
 function installHotkey(session: WidgetSession): void {

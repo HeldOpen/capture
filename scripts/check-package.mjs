@@ -14,4 +14,10 @@ if (missing.length > 0) {
   console.error(`package is missing: ${missing.join(', ')}`);
   process.exit(1);
 }
+// Live chat moved to @heldopen/chat: its vendored contract and code must not ship here.
+const chatFiles = packed.filter((path) => /^proto\/|chat/i.test(path));
+if (chatFiles.length > 0) {
+  console.error(`package still ships chat files: ${chatFiles.join(', ')}`);
+  process.exit(1);
+}
 console.log(`package holds ${packed.length} files, including the script build`);

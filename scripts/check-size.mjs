@@ -29,15 +29,14 @@ for (const file of scriptChunks) {
 }
 checkSize(`largest script chunk (${largestChunk.file})`, largestChunk.bytes, 100 * KB);
 
-// The startup budget is the pre-annotation core baseline plus 1 KB. Feature
-// controllers stay lazy; count their complete static imports so moving code to
+// The startup budget is the measured core baseline (0.5.0, chat removed; it may only go
+// down) plus 1 KB. Feature controllers stay lazy; count their complete static imports so moving code to
 // a shared chunk cannot hide a budget regression.
-const CORE_BASELINE_BYTES = 9238;
+const CORE_BASELINE_BYTES = 6992;
 const manifest = JSON.parse(readFileSync('dist-script/.vite/manifest.json', 'utf8'));
 const ENTRY_KEY = 'src/script-entry.ts';
 const CAPTURE_KEY = 'src/capture/controller.ts';
 const ANNOTATION_KEY = 'src/annotation/annotation.ts';
-const CHAT_KEY = 'src/chat/controller.ts';
 const RECORDER_KEY = 'src/capture/recorder.ts';
 const scriptEntry = manifest[ENTRY_KEY];
 
@@ -74,8 +73,6 @@ if (!scriptEntry) {
   for (const [key, label, budget] of [
     [CAPTURE_KEY, 'capture', 25 * KB],
     [ANNOTATION_KEY, 'annotation', 25 * KB],
-    // The Connect and protobuf runtime is most of this one; the rest is the message bubbles.
-    [CHAT_KEY, 'chat', 46 * KB],
   ]) {
     const feature = manifest[key];
     if (!feature) {
@@ -119,6 +116,18 @@ for (const directory of ['dist', 'dist-script']) {
   );
   if (stylesheets.length) {
     failures.push(`${directory} emits external CSS: ${stylesheets.join(', ')}`);
+  }
+}
+
+// Live chat moved to @heldopen/chat: neither its code nor its Connect/protobuf runtime may return.
+const CHAT_MARKERS = /@connectrpc|@bufbuild|connectrpc\.com|heldopen\.v1\.Chat|src\/chat\//;
+for (const directory of ['dist', 'dist-script']) {
+  const files = readdirSync(directory, { recursive: true }).filter((file) => file.endsWith('.js'));
+  const chatFiles = files.filter(
+    (file) => /chat/i.test(file) || CHAT_MARKERS.test(readFileSync(join(directory, file), 'utf8')),
+  );
+  if (chatFiles.length) {
+    failures.push(`${directory} holds chat code: ${chatFiles.join(', ')}`);
   }
 }
 

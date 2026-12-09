@@ -53,8 +53,7 @@ Do not enforce arbitrary function-length limits or add layers to satisfy a metri
 - `src/core.ts`: public lifecycle and session coordination.
 - `src/options.ts`: input validation and resolved configuration.
 - `src/types.ts`: public widget types.
-- `src/capture/`, `src/annotation/` and `src/chat/`: feature behavior and UI.
-- `proto/`: vendored visitor chat contract; `pnpm gen` regenerates `src/chat/api/gen/`.
+- `src/capture/` and `src/annotation/`: feature behavior and UI. Live chat is the separate `@heldopen/chat` package and must not return here.
 - `src/shared/`: functionality genuinely used across features.
 - `src/adapters/`: framework integrations, which depend on the public widget.
 - `src/debug-probe.ts`: internal inspection seam for the playground; not public API, counts and sizes only.

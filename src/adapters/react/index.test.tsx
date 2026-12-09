@@ -67,19 +67,12 @@ describe('WidgetProvider', () => {
     expect(calls).toEqual([]);
   });
 
-  it('starts chat for an anonymous visitor and keeps it through login and logout', () => {
-    const chat = {
-      ...baseOptions,
-      features: ['chat'] as const,
-      chat: { launcher: 'menu' as const },
-    };
-    act(() => root.render(<WidgetProvider {...chat} user={undefined} />));
-    expect(calls).toEqual(['init:hoc_abc', 'context:{}']);
-    expect(core.init).toHaveBeenCalledWith(expect.objectContaining({ chat: chat.chat }));
-    act(() => root.render(<WidgetProvider {...chat} user={ada} />));
-    expect(calls.slice(2)).toEqual(['identify:ada@example.com', 'context:{}']);
-    act(() => root.render(<WidgetProvider {...chat} user={null} />));
-    expect(calls.slice(4)).toEqual(['identify:null', 'context:{}']);
+  it('never initializes without an identified user', () => {
+    const options = { ...baseOptions, features: ['capture' as const] };
+    act(() => root.render(<WidgetProvider {...options} user={undefined} />));
+    act(() => root.render(<WidgetProvider {...options} user={ada} />));
+    act(() => root.render(<WidgetProvider {...options} user={null} />));
+    expect(calls).toEqual(['init:hoc_abc', 'identify:ada@example.com', 'context:{}', 'identify:null']);
   });
 
   it('identifies then supplies context, clears identity on logout, and can restart', () => {

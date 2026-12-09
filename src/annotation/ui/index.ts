@@ -1,6 +1,7 @@
 import { createWidgetHost } from '../../shared/ui/host';
 import fieldCss from './field.css?inline';
 import { BLOCK_ATTR, ROOT_ATTR } from '../../shared/attrs';
+import { mountOnTop } from '../../shared/top-layer';
 import type { WidgetPosition } from '../../types';
 import { fmt, type AnnotationStrings } from '../pins/strings';
 import overlayCss from './overlay.css?inline';
@@ -102,6 +103,7 @@ export class AnnotationUi {
   readonly overlayHost: HTMLElement;
   popoverOpen = false;
   private mounted = false;
+  private releaseTopLayer: (() => void)[] = [];
   private returnFocus: Element | null = null;
   private elements!: {
     pick: HTMLButtonElement;
@@ -219,7 +221,16 @@ export class AnnotationUi {
       markers,
       popover,
     };
-    document.body.append(this.overlayHost, this.toolbarHost);
+    this.attach();
+  }
+
+  /** Detaches both hosts, keeping their state, until resume(). */
+  suspend(): void {
+    this.detach();
+  }
+
+  resume(): void {
+    this.attach();
   }
 
   unmount(): void {
@@ -227,6 +238,18 @@ export class AnnotationUi {
       return;
     }
     this.mounted = false;
+    this.detach();
+  }
+
+  private attach(): void {
+    this.releaseTopLayer = [this.overlayHost, this.toolbarHost].map(mountOnTop);
+  }
+
+  private detach(): void {
+    for (const release of this.releaseTopLayer) {
+      release();
+    }
+    this.releaseTopLayer = [];
     this.toolbarHost.remove();
     this.overlayHost.remove();
   }

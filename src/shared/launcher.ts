@@ -4,6 +4,7 @@ import type { WidgetMode, WidgetPosition, WidgetState } from '../types';
 import css from './launcher.css?inline';
 import { launcherStrings } from './launcher.strings';
 import { createRing } from './ring';
+import { mountOnTop } from './top-layer';
 
 /** Space the two-item menu needs, with its offset and shadow. */
 const MENU_ROOM_PX = 120;
@@ -25,6 +26,7 @@ export class WidgetLauncher {
   };
   /** Inline in the host page rather than floating in a corner. */
   readonly embedded: boolean;
+  private releaseTopLayer: (() => void) | null = null;
   private widgetOpen = false;
   private menuOpen = false;
 
@@ -104,7 +106,11 @@ export class WidgetLauncher {
       group.addEventListener(type, (event) => event.stopPropagation());
     }
     root.append(group);
-    (container ?? document.body).append(this.host);
+    if (container) {
+      container.append(this.host);
+    } else {
+      this.releaseTopLayer = mountOnTop(this.host);
+    }
     this.render();
   }
 
@@ -124,6 +130,7 @@ export class WidgetLauncher {
 
   destroy(): void {
     document.removeEventListener('pointerdown', this.closeOnOutsidePress);
+    this.releaseTopLayer?.();
     this.host.remove();
   }
 

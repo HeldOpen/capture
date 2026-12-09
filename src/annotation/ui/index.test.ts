@@ -42,6 +42,17 @@ describe('AnnotationUi', () => {
     expect(ui.toolbarHost.isConnected || ui.overlayHost.isConnected).toBe(false);
   });
 
+  it('stays detached while suspended, even as the page changes, and returns on resume', async () => {
+    mountUi();
+    ui.suspend();
+    document.body.append(document.createElement('div'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(ui.toolbarHost.isConnected || ui.overlayHost.isConnected).toBe(false);
+
+    ui.resume();
+    expect(ui.toolbarHost.isConnected && ui.overlayHost.isConnected).toBe(true);
+  });
+
   it('Send shows the count and is disabled with nothing queued or while sending', () => {
     const callbacks = mountUi('bottom-right');
     const send = inToolbar(ui, '[data-role=send]') as HTMLButtonElement;

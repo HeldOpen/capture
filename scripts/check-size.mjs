@@ -32,7 +32,7 @@ checkSize(`largest script chunk (${largestChunk.file})`, largestChunk.bytes, 100
 // The startup budget is the measured core baseline (0.5.0, chat removed; it may only go
 // down) plus 1 KB. Feature controllers stay lazy; count their complete static imports so moving code to
 // a shared chunk cannot hide a budget regression.
-const CORE_BASELINE_BYTES = 6992;
+const CORE_BASELINE_BYTES = 6954;
 const manifest = JSON.parse(readFileSync('dist-script/.vite/manifest.json', 'utf8'));
 const ENTRY_KEY = 'src/script-entry.ts';
 const CAPTURE_KEY = 'src/capture/controller.ts';

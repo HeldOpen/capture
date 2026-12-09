@@ -12,6 +12,11 @@ describe('createChatIcon', () => {
     expect(icon.innerHTML).not.toContain('currentColor');
   });
 
+  it('crops the viewBox to the ring so it fills its circle like the O does', () => {
+    // Ring centre (64, 60), outer radius 40 + 15.24 / 2.
+    expect(createChatIcon().getAttribute('viewBox')).toBe('16.38 12.38 95.24 95.24');
+  });
+
   it('gives every instance its own gradient id so several can share a page', () => {
     const ids = [createChatIcon(), createChatIcon()].map(
       (icon) => icon.querySelector('linearGradient')!.id,

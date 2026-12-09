@@ -3,6 +3,13 @@ import { svg } from './svg';
 let instances = 0;
 
 /**
+ * The brand file's 128 box cropped to the ring's outer edge (centre 64,60; radius
+ * 40 + half the 15.24 stroke), so the mark fills its circle the way the O does.
+ * Geometry and gradient stay in the brand file's coordinates.
+ */
+const VIEW_BOX = '16.38 12.38 95.24 95.24';
+
+/**
  * The Held Open chat mark: an open ring with a tail and three dots, for the
  * chat button beside or instead of the ring. Geometry and gradient are copied
  * from brand/icons/chat.svg (brand repo, clients/heldopen); a feature mark
@@ -11,7 +18,7 @@ let instances = 0;
  */
 export function createChatIcon(): SVGSVGElement {
   const id = `ho-chat-mark-${instances++}`;
-  const icon = svg('svg', { viewBox: '0 0 128 128', 'aria-hidden': 'true', focusable: 'false' });
+  const icon = svg('svg', { viewBox: VIEW_BOX, 'aria-hidden': 'true', focusable: 'false' });
   icon.setAttribute('part', 'chat-icon');
   icon.innerHTML =
     `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-2" y1="43.2" x2="168" y2="85.6">` +

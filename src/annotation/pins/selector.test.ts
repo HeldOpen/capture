@@ -37,6 +37,21 @@ describe('buildSelector of an image', () => {
     );
   });
 
+  it('names the photo when its caption is pinned', () => {
+    $('figure').insertAdjacentHTML('beforeend', '<figcaption>Sandbox</figcaption>');
+    const selector = buildSelector($('figcaption')).selector;
+    expect(selector).toBe('figure:has(img[src="/uploads/sandbox-2.jpg"]) > figcaption');
+    expect(document.querySelector(selector)).toBe($('figcaption'));
+  });
+
+  it('leaves a caption alone when its figure holds several photos', () => {
+    $('figure').insertAdjacentHTML(
+      'beforeend',
+      '<img src="/uploads/b.jpg"><figcaption>Both</figcaption>',
+    );
+    expect(buildSelector($('figcaption')).selector).not.toContain('uploads');
+  });
+
   it('leaves the selector alone when the file would push it past the length cap', () => {
     $('img').setAttribute('src', `/uploads/${'x'.repeat(600)}.jpg`);
     expect(buildSelector($('img')).selector).not.toContain('uploads');

@@ -151,12 +151,34 @@ export function buildSelector(element: Element): {
  * selector ends in its file: the ticket then says which media item to change.
  */
 function withImageFile(selector: string, element: Element): string {
-  const file = element instanceof HTMLImageElement ? element.getAttribute('src') : null;
-  if (!file || file.startsWith('data:')) {
-    return selector;
+  const candidate =
+    element instanceof HTMLImageElement
+      ? imageWithFile(selector, element)
+      : captionOfPhoto(element);
+  return candidate && candidate.length <= MAX_SELECTOR && unique(candidate, element)
+    ? candidate
+    : selector;
+}
+
+const imageWithFile = (selector: string, image: HTMLImageElement): string | null => {
+  const file = fileOf(image);
+  return file ? selector + attr('src', file) : null;
+};
+
+/** A caption shows the alt text, so it is pinned by the one photo it sits under. */
+function captionOfPhoto(element: Element): string | null {
+  if (element.localName !== 'figcaption') {
+    return null;
   }
-  const withFile = selector + attr('src', file);
-  return withFile.length <= MAX_SELECTOR && unique(withFile, element) ? withFile : selector;
+  const photos = element.parentElement?.querySelectorAll('img');
+  const file = photos?.length === 1 ? fileOf(photos[0]) : null;
+  return file ? `figure:has(img${attr('src', file)}) > figcaption` : null;
+}
+
+/** The src as written; an inline data: image has no file to name. */
+function fileOf(image: HTMLImageElement): string | null {
+  const file = image.getAttribute('src');
+  return file && !file.startsWith('data:') ? file : null;
 }
 
 function locate(element: Element): {

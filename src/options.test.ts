@@ -27,19 +27,18 @@ describe('launcherContainer', () => {
   });
 });
 
-describe('chat options', () => {
-  it('puts chat in the menu unless a bubble is asked for', () => {
-    const resolve = (chat?: { launcher?: 'bubble' }) =>
-      resolveWidgetOptions({ siteKey: 's', features: ['chat'], chat });
-    expect(resolve()).toMatchObject({ initialMode: 'chat', chat: { launcher: 'menu' } });
-    expect(resolve({ launcher: 'bubble' }).chat.launcher).toBe('bubble');
+describe('features', () => {
+  it('names @heldopen/chat when chat is asked for, instead of ignoring it', () => {
+    for (const features of [['chat'], ['capture', 'chat']]) {
+      expect(() => resolveWidgetOptions({ ...base, features: features as never })).toThrow(
+        '@heldopen/chat',
+      );
+    }
   });
 
-  it('refuses an unknown launcher only when chat is enabled', () => {
-    const chat = { launcher: 'tab' as 'menu' };
-    expect(() => resolveWidgetOptions({ siteKey: 's', features: ['chat'], chat })).toThrow(
-      'chat.launcher',
+  it('still refuses other unknown features without naming the chat package', () => {
+    expect(() => resolveWidgetOptions({ ...base, features: ['video'] as never })).toThrow(
+      /capture and\/or annotation/,
     );
-    expect(() => resolveWidgetOptions({ siteKey: 's', chat })).not.toThrow();
   });
 });

@@ -1,4 +1,4 @@
-const SVG_NS = 'http://www.w3.org/2000/svg';
+import { svg } from './svg';
 
 /** circle-stroke.svg's own box: a 28.0066 radius ring with a 0.381 x radius stroke. */
 const VIEW_BOX = 66.686;
@@ -10,14 +10,6 @@ const STROKE = 10.6692;
  * arc always ends at this angle, so animating the gap moves only its right edge.
  */
 const GAP_LEFT_EDGE_DEGREES = -90.8;
-
-const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    node.setAttribute(name, value);
-  }
-  return node;
-};
 
 /**
  * The Held Open ring as a real circle, so the gap can animate. `pathLength` is

@@ -166,3 +166,100 @@ describe('launcher styles', () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
   });
 });
+
+describe('WidgetLauncher with chat', () => {
+  const mountChat = (
+    modes: readonly WidgetMode[],
+    style: 'menu' | 'bubble' = 'menu',
+    container: Element | null = null,
+  ) => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const launcher = new WidgetLauncher(
+      'bottom-right',
+      modes,
+      'en',
+      onOpen,
+      onClose,
+      container,
+      style,
+    );
+    const root = launcher.host.shadowRoot!;
+    const all = () => [...root.querySelectorAll('button')];
+    return { launcher, onOpen, onClose, root, all };
+  };
+
+  it('is a single chat bubble when chat is all there is', () => {
+    const { launcher, onOpen, onClose, root, all } = mountChat(['chat']);
+    expect(all()).toHaveLength(1);
+    expect(all()[0]!.getAttribute('aria-label')).toBe('Chat');
+    expect(root.querySelector('[part=ring], [role=menu]')).toBeNull();
+    expect(root.querySelector('[part=chat-icon]')).not.toBeNull();
+    all()[0]!.click();
+    expect(onOpen).toHaveBeenCalledWith('chat');
+    launcher.update({ mode: 'chat', status: 'idle' }, true);
+    all()[0]!.click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('tracks which of the two buttons is open', () => {
+    const { launcher, onOpen, onClose, all } = mountChat(['capture', 'chat'], 'bubble');
+    const [feedback, chat] = all();
+    launcher.update({ mode: 'chat', status: 'idle' }, true);
+    expect(chat!.getAttribute('aria-expanded')).toBe('true');
+    expect(feedback!.getAttribute('aria-expanded')).toBe('false');
+    feedback!.click();
+    expect(onOpen).toHaveBeenLastCalledWith('capture');
+    chat!.click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('marks unread on the bubble', () => {
+    const { launcher, all } = mountChat(['capture', 'chat'], 'bubble');
+    launcher.setUnread(true);
+    const [feedback, chat] = all();
+    expect(chat!.hasAttribute('data-unread')).toBe(true);
+    expect(chat!.getAttribute('aria-label')).toBe('Chat, new message');
+    expect(feedback!.hasAttribute('data-unread')).toBe(false);
+  });
+
+  it('marks unread on the trigger and the menu item', () => {
+    const { launcher, root } = mountChat(['capture', 'chat']);
+    launcher.setUnread(true);
+    const trigger = root.querySelector('[data-role=launcher]')!;
+    const item = root.querySelector('[data-mode=chat]')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Feedback, new message');
+    expect(item.textContent).toBe('Chat');
+    expect(item.getAttribute('aria-label')).toBe('Chat, new message');
+    expect(item.hasAttribute('data-unread')).toBe(true);
+    launcher.setUnread(false);
+    expect(item.hasAttribute('data-unread')).toBe(false);
+    expect(trigger.getAttribute('aria-label')).toBe('Feedback');
+  });
+
+  it('returns focus to the button that had it', () => {
+    const { launcher, root, all } = mountChat(['capture', 'chat'], 'bubble');
+    all()[1]!.focus();
+    all()[1]!.blur();
+    launcher.host.focus();
+    expect(root.activeElement).toBe(all()[1]);
+  });
+
+  it('opens a three-item menu upward when only two would fit below', () => {
+    const { launcher, root, all } = mountChat(['capture', 'annotation', 'chat']);
+    vi.spyOn(launcher.host, 'getBoundingClientRect').mockReturnValue({
+      bottom: window.innerHeight - 140,
+    } as DOMRect);
+    all().at(-1)!.click();
+    expect(root.querySelector('[role=menu]')!.getAttribute('data-side')).toBe('above');
+  });
+
+  it('renders both styles inline in a container', () => {
+    const slot = document.body.appendChild(document.createElement('nav'));
+    const alone = mountChat(['chat'], 'menu', slot);
+    expect(alone.all()[0]!.textContent).toBe('Chat');
+    const both = mountChat(['capture', 'chat'], 'bubble', slot);
+    expect(both.launcher.host.parentElement).toBe(slot);
+    expect(both.all().map((node) => node.textContent)).toEqual(['Leave feedback', 'Chat']);
+  });
+});

@@ -11,4 +11,6 @@ export type {
   WidgetOptions,
   CaptureOptions,
   AnnotationOptions,
+  ChatLauncher,
+  ChatOptions,
 } from './types';

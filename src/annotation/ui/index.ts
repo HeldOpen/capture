@@ -5,6 +5,7 @@ import type { WidgetPosition } from '../../types';
 import { fmt, type AnnotationStrings } from '../pins/strings';
 import overlayCss from './overlay.css?inline';
 import toolbarCss from './toolbar.css?inline';
+import { keepKeysInside } from '../../shared/ui/keys';
 
 export type Tone = 'queued' | 'sent' | 'resolved' | 'wontfix';
 export type MarkerView = {
@@ -71,13 +72,6 @@ function button(role: string, text: string, onClick: () => void): HTMLButtonElem
   control.textContent = text;
   control.addEventListener('click', onClick);
   return control;
-}
-
-/** Keys typed in the widget must not reach the host's hotkeys. */
-function stopKeys(element: HTMLElement): void {
-  for (const type of ['keydown', 'keyup', 'keypress']) {
-    element.addEventListener(type, (event) => event.stopPropagation());
-  }
 }
 
 /** Keeps a badge's centre MARKER_EDGE px inside the viewport; one far off screen stays where it is. */
@@ -181,7 +175,7 @@ export class AnnotationUi {
         this.handlers.onToggleList();
       }
     });
-    stopKeys(wrap);
+    keepKeysInside(wrap);
     toolbarRoot.append(toolbarStyle, wrap);
 
     const overlayRoot = this.overlayHost.attachShadow({ mode: 'open' });
@@ -199,7 +193,7 @@ export class AnnotationUi {
     popover.setAttribute('role', 'dialog');
     popover.setAttribute('aria-label', strings.comment);
     popover.hidden = true;
-    stopKeys(popover);
+    keepKeysInside(popover);
     // The comment field lives in the page's light DOM (slotted here): a host's window-level
     // hotkeys (j/k, vim-style) skip text fields by event.target, and a textarea inside a
     // shadow root is retargeted to its host, which looks like a non-field.
@@ -343,7 +337,7 @@ export class AnnotationUi {
           commentField.focus();
         }
       };
-      stopKeys(commentField);
+      keepKeysInside(commentField);
       commentField.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
           save();

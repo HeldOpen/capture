@@ -15,7 +15,14 @@ export default defineConfig({
       formats: ['es'],
     },
     rollupOptions: {
-      external: [/^@rrweb\//, 'modern-screenshot', 'react', 'react/jsx-runtime'],
+      external: [
+        /^@bufbuild\//,
+        /^@connectrpc\//,
+        /^@rrweb\//,
+        'modern-screenshot',
+        'react',
+        'react/jsx-runtime',
+      ],
       output: { chunkFileNames: 'chunks/[name]-[hash].js' },
     },
   },

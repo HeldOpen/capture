@@ -8,7 +8,7 @@ import { SummaryLog, type LogSummary } from '../shared/summary';
 import type { WidgetStatus, WidgetPosition, WidgetUser, CaptureOptions } from '../types';
 import type { ReplayEvent } from './types';
 import { CaptureUi } from './ui/index';
-import { buildForm, submitCapture, type SubmitResult } from './transport';
+import { buildForm, submitCapture, type SubmitResult } from '../shared/report';
 import { compressReplay, type ReplayAttachment } from './replay';
 
 export type CaptureHost = {

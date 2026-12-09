@@ -1,3 +1,4 @@
+import type { WidgetMode } from '../../src/types';
 import type { MockConfig } from '../mock/plugin';
 import { el } from './dom';
 import { clearMockLog, setMockConfig } from './mock-client';
@@ -6,7 +7,7 @@ import { type Settings, parseContext } from './settings';
 export type ControlActions = {
   onSettings(settings: Settings): void;
   onRedactionLayer(visible: boolean): void;
-  openWidget(mode: 'capture' | 'annotation'): void;
+  openWidget(mode: WidgetMode): void;
 };
 
 /** Built once so typing in a field is never interrupted by a re-render. */
@@ -27,6 +28,8 @@ export function buildControls(
       ['both', 'Capture and annotation'],
       ['capture', 'Capture only'],
       ['annotation', 'Annotation only'],
+      ['chat', 'Chat only'],
+      ['all', 'Capture, annotation and chat'],
     ],
     settings.features,
     (value) => apply({ features: value as Settings['features'] }),
@@ -106,6 +109,8 @@ export function buildControls(
   report.addEventListener('click', () => actions.openWidget('capture'));
   const annotate = el('button', { type: 'button' }, 'Open annotation');
   annotate.addEventListener('click', () => actions.openWidget('annotation'));
+  const chat = el('button', { type: 'button' }, 'Open chat');
+  chat.addEventListener('click', () => actions.openWidget('chat'));
   const clear = el('button', { type: 'button' }, 'Clear upload log');
   clear.addEventListener('click', () => void clearMockLog());
 
@@ -122,7 +127,7 @@ export function buildControls(
     contextError,
     fault,
     latency,
-    el('div', { className: 'insp-row' }, report, annotate, clear),
+    el('div', { className: 'insp-row' }, report, annotate, chat, clear),
   );
 }
 

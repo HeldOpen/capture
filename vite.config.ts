@@ -16,8 +16,6 @@ export default defineConfig({
     },
     rollupOptions: {
       external: [
-        /^@bufbuild\//,
-        /^@connectrpc\//,
         /^@rrweb\//,
         'modern-screenshot',
         'react',

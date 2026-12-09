@@ -110,6 +110,19 @@ const escapeText = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeAttribute = (text: string) => escapeText(text).replace(/"/g, '&quot;');
 
+/**
+ * The file an <img> shows, so a comment on its alt text can be traced to the
+ * media item. currentSrc is the srcset candidate the browser chose; an inline
+ * data: URL sanitizes to '' and is left out.
+ */
+function imageSource(element: Element): string {
+  if (!(element instanceof HTMLImageElement)) {
+    return '';
+  }
+  const source = sanitizeUrl(element.currentSrc || element.src, element.ownerDocument.baseURI);
+  return source ? ` src="${escapeAttribute(source)}"` : '';
+}
+
 function serialize(element: Element, depth: number): string {
   const tag = element.localName;
   if (element.hasAttribute(BLOCK_ATTR)) {
@@ -122,7 +135,7 @@ function serialize(element: Element, depth: number): string {
         ` ${attribute.name}="${escapeAttribute(attribute.name === 'href' ? sanitizeUrl(attribute.value, element.ownerDocument.baseURI) : attribute.value)}"`,
     )
     .join('');
-  const open = `<${tag}${attributes}>`;
+  const open = `<${tag}${attributes}${imageSource(element)}>`;
   if (VOID_TAGS.has(tag)) {
     return open;
   }

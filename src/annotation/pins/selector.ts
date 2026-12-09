@@ -142,6 +142,27 @@ export function buildSelector(element: Element): {
   selector: string;
   fallbacks: string[];
 } {
+  const located = locate(element);
+  return { ...located, selector: withImageFile(located.selector, element) };
+}
+
+/**
+ * Many photos share one viewer element and often one alt text, so an image's
+ * selector ends in its file: the ticket then says which media item to change.
+ */
+function withImageFile(selector: string, element: Element): string {
+  const file = element instanceof HTMLImageElement ? element.getAttribute('src') : null;
+  if (!file || file.startsWith('data:')) {
+    return selector;
+  }
+  const withFile = selector + attr('src', file);
+  return withFile.length <= MAX_SELECTOR && unique(withFile, element) ? withFile : selector;
+}
+
+function locate(element: Element): {
+  selector: string;
+  fallbacks: string[];
+} {
   for (const handle of ownHandles(element)) {
     if (unique(handle, element)) {
       return withFallbacks(handle, element);

@@ -18,6 +18,36 @@ beforeEach(() => {
     </main>`;
 });
 
+describe('buildSelector of an image', () => {
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <dialog aria-label="Photo viewer"><figure class="fig"><img class="viewer" alt="Sandbox" src="/uploads/sandbox-2.jpg"></figure></dialog>`;
+  });
+
+  it('ends in the file, so the ticket names the image to change', () => {
+    expect(buildSelector($('img')).selector).toBe(
+      'dialog[aria-label="Photo viewer"] > figure.fig > img.viewer[src="/uploads/sandbox-2.jpg"]',
+    );
+  });
+
+  it('still finds exactly that image', () => {
+    const image = $('img');
+    expect(document.querySelectorAll(buildSelector(image).selector)).toEqual(
+      document.querySelectorAll('img'),
+    );
+  });
+
+  it('leaves the selector alone when the file would push it past the length cap', () => {
+    $('img').setAttribute('src', `/uploads/${'x'.repeat(600)}.jpg`);
+    expect(buildSelector($('img')).selector).not.toContain('uploads');
+  });
+
+  it('leaves out an inline data: image', () => {
+    $('img').setAttribute('src', 'data:image/gif;base64,R0lGOD');
+    expect(buildSelector($('img')).selector).not.toContain('data:');
+  });
+});
+
 describe('buildSelector', () => {
   it('prefers data-ho-source, then test ids', () => {
     expect(buildSelector($('p')).selector).toBe('[data-ho-source="src/routes/x.tsx:42:7"]');

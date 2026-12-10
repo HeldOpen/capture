@@ -1,4 +1,5 @@
 // Keep the bootstrap small and independent of feature code.
+import { isChatLauncher, isWidgetMode } from './shared/modes';
 import { API_METHODS, drain, type QueuedCall } from './shared/queue';
 import type { WidgetMode, WidgetOptions, WidgetState, WidgetUser } from './types';
 
@@ -93,20 +94,21 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     data.features === undefined
       ? undefined
       : data.features.split(',').map((feature) => feature.trim());
-  if (
-    features &&
-    (!features.length ||
-      features.some((feature) => feature !== 'capture' && feature !== 'annotation'))
-  ) {
+  if (features && (!features.length || !features.every(isWidgetMode))) {
     console.warn('[heldopen/capture] invalid data-features on the script tag');
     return null;
   }
-  if (data.mode !== undefined && data.mode !== 'capture' && data.mode !== 'annotation') {
+  if (data.mode !== undefined && !isWidgetMode(data.mode)) {
     console.warn('[heldopen/capture] invalid data-mode on the script tag');
     return null;
   }
   if (data.mode && !(features ?? ['capture']).includes(data.mode)) {
     console.warn('[heldopen/capture] data-mode must be an enabled feature');
+    return null;
+  }
+  const chatLauncher = features?.includes('chat') ? data.chatLauncher : undefined;
+  if (chatLauncher !== undefined && !isChatLauncher(chatLauncher)) {
+    console.warn('[heldopen/capture] invalid data-chat-launcher on the script tag');
     return null;
   }
   return {
@@ -118,6 +120,7 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     launcher: data.launcher !== 'false',
     launcherContainer: data.launcherContainer || undefined,
     capture: { closeOnSubmit: data.captureCloseOnSubmit === 'true' },
+    chat: chatLauncher && { launcher: chatLauncher },
     annotation: {
       hotkey: data.annotationHotkey === 'false' ? false : data.annotationHotkey || undefined,
       keepHashRoute: data.annotationKeepHash === 'true',
@@ -125,6 +128,9 @@ function readScriptOptions(script: HTMLScriptElement): LoaderOptions | null {
     },
   };
 }
+
+/** A chat visitor makes no call that would load the core again, so the loader does. */
+const CORE_RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
 
 export function boot(env: BrowserEnvironment | null, entry: string, importer: CoreImporter): void {
   try {
@@ -157,6 +163,10 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     let coreInitialized = false;
     let importPending = false;
     let pendingReporterEmail: string | null = null;
+    // Chat serves anonymous visitors, so its core does not wait for a reporter.
+    const anonymous = options.features?.includes('chat') === true;
+    let destroyed = false;
+    let failedImports = 0;
 
     const publishState = (state: WidgetState) => {
       if (stateSnapshot.mode === state.mode && stateSnapshot.status === state.status) {
@@ -171,8 +181,9 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
         }
       }
     };
-    const initializeIdentifiedCore = () => {
-      if (!loadedCore || pendingReporterEmail === null || coreInitialized) {
+    const initializeCore = () => {
+      const wanted = !destroyed && (anonymous || pendingReporterEmail !== null);
+      if (!loadedCore || !wanted || coreInitialized) {
         return;
       }
       loadedCore.init(options);
@@ -182,7 +193,7 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     };
     const loadCore = () => {
       if (loadedCore) {
-        initializeIdentifiedCore();
+        initializeCore();
         return;
       }
       if (importPending) {
@@ -200,17 +211,28 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
               publishState(state);
             }
           });
-          initializeIdentifiedCore();
+          initializeCore();
         })
         .catch((error) => {
           importPending = false;
           coreInitialized = false;
           console.warn('[heldopen/capture] failed to load', error);
+          if (anonymous && !destroyed) {
+            retryLater();
+          }
         });
+    };
+    const retryLater = () => {
+      const delay = CORE_RETRY_DELAYS_MS[failedImports++];
+      if (delay) {
+        browserWindow.setTimeout(loadCore, delay);
+      }
+      browserWindow.addEventListener('online', loadCore, { once: true });
     };
     const cancelReporter = (destroy: boolean) => {
       pendingCalls.length = 0;
       pendingReporterEmail = null;
+      destroyed = destroy;
       if (loadedCore && coreInitialized) {
         if (destroy) {
           loadedCore.destroy();
@@ -218,8 +240,11 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
         } else {
           loadedCore.identify(null);
         }
+      } else if (anonymous && !destroy) {
+        // The core must still hear of the logout, to forget that person's chat.
+        pendingCalls.push(['identify', [null]]);
       }
-      publishState(disabledState);
+      publishState(loadedCore && coreInitialized ? loadedCore.getState() : disabledState);
     };
     const api: LoaderApi = {
       getState: () => stateSnapshot,
@@ -251,6 +276,7 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
             pendingCalls.length = 0;
           }
           pendingReporterEmail = email;
+          destroyed = false;
         }
         pendingCalls.push([name, args]);
         if (name === 'identify') {
@@ -267,6 +293,9 @@ export function boot(env: BrowserEnvironment | null, entry: string, importer: Co
     loaderWindow.HeldOpenCapture = api;
     // Use the same cancellation and validation rules for calls made by the stub.
     drain(stubCalls, api);
+    if (anonymous && !destroyed) {
+      loadCore();
+    }
   } catch (error) {
     console.warn('[heldopen/capture] loader failed', error);
   }

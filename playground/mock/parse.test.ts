@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildForm } from '../../src/capture/transport';
+import { buildForm } from '../../src/shared/report';
 import { gzipJson } from '../../src/shared/transport';
 import { parseCapture } from './parse';
 

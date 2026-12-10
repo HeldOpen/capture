@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildForm, submitCapture, type CapturePayload } from './transport';
+import { buildForm, submitCapture, type CapturePayload } from './report';
 
 const payload = (overrides: Partial<CapturePayload> = {}): CapturePayload => ({
   note: 'Save does nothing',

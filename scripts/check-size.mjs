@@ -37,6 +37,7 @@ const manifest = JSON.parse(readFileSync('dist-script/.vite/manifest.json', 'utf
 const ENTRY_KEY = 'src/script-entry.ts';
 const CAPTURE_KEY = 'src/capture/controller.ts';
 const ANNOTATION_KEY = 'src/annotation/annotation.ts';
+const CHAT_KEY = 'src/chat/controller.ts';
 const RECORDER_KEY = 'src/capture/recorder.ts';
 const scriptEntry = manifest[ENTRY_KEY];
 
@@ -70,9 +71,11 @@ if (!scriptEntry) {
   const coreFiles = collectStaticFiles(ENTRY_KEY);
   checkFileSizes('core and static imports', coreFiles, CORE_BASELINE_BYTES + 1 * KB);
 
-  for (const [key, label] of [
-    [CAPTURE_KEY, 'capture'],
-    [ANNOTATION_KEY, 'annotation'],
+  for (const [key, label, budget] of [
+    [CAPTURE_KEY, 'capture', 25 * KB],
+    [ANNOTATION_KEY, 'annotation', 25 * KB],
+    // The Connect and protobuf runtime is most of this one; the rest is the message bubbles.
+    [CHAT_KEY, 'chat', 46 * KB],
   ]) {
     const feature = manifest[key];
     if (!feature) {
@@ -89,7 +92,7 @@ if (!scriptEntry) {
     checkFileSizes(
       `${label} and additional static imports`,
       new Set([...featureFiles].filter((file) => !coreFiles.has(file))),
-      25 * KB,
+      budget,
     );
   }
 

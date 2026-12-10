@@ -1,5 +1,6 @@
 import { DEFAULT_HOTKEY } from './shared/hotkey';
-import type { WidgetMode, WidgetOptions, WidgetPosition } from './types';
+import { isChatLauncher, isWidgetMode, WIDGET_MODES } from './shared/modes';
+import type { ChatLauncher, WidgetMode, WidgetOptions, WidgetPosition } from './types';
 
 export type ResolvedWidgetOptions = {
   baseUrl: string;
@@ -15,6 +16,7 @@ export type ResolvedWidgetOptions = {
     keepHashRoute: boolean;
     warnOnLeave: boolean;
   };
+  chat: { launcher: ChatLauncher };
 };
 
 export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOptions {
@@ -36,17 +38,13 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
     throw new Error('init(): baseUrl must be an absolute http(s) URL.');
   }
   const features = input.features ?? ['capture'];
-  if (
-    !Array.isArray(features) ||
-    features.length === 0 ||
-    features.some((mode) => mode !== 'capture' && mode !== 'annotation')
-  ) {
+  if (!Array.isArray(features) || features.length === 0 || !features.every(isWidgetMode)) {
     throw new Error(
-      'init(): features must be a non-empty array containing capture and/or annotation.',
+      'init(): features must be a non-empty array containing capture, annotation and/or chat.',
     );
   }
   const modes = [...new Set(features)] as WidgetMode[];
-  const initialMode = input.initialMode ?? (modes.includes('capture') ? 'capture' : 'annotation');
+  const initialMode = input.initialMode ?? WIDGET_MODES.find((mode) => modes.includes(mode))!;
   if (!modes.includes(initialMode)) {
     throw new Error('init(): initialMode must be an enabled feature.');
   }
@@ -64,7 +62,15 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
       keepHashRoute: input.annotation?.keepHashRoute === true,
       warnOnLeave: input.annotation?.warnOnLeave !== false,
     },
+    chat: { launcher: modes.includes('chat') ? resolveChatLauncher(input.chat?.launcher) : 'menu' },
   };
+}
+
+function resolveChatLauncher(value: unknown = 'menu'): ChatLauncher {
+  if (!isChatLauncher(value)) {
+    throw new Error("init(): chat.launcher must be 'menu' or 'bubble'.");
+  }
+  return value;
 }
 
 function resolveLauncherContainer(value: unknown): string | HTMLElement | null {

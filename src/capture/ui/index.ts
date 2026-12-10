@@ -1,4 +1,5 @@
 import { createWidgetHost } from '../../shared/ui/host';
+import { keepKeysInside } from '../../shared/ui/keys';
 import { BLOCK_ATTR, ROOT_ATTR } from '../../shared/attrs';
 import { mountOnTop } from '../../shared/top-layer';
 import type { Strings } from '../strings';
@@ -158,14 +159,8 @@ export class CaptureUi {
     stop.addEventListener('click', () => this.handlers.onStopRepro());
     pill.append(dot, document.createTextNode(strings.recording + ' '), pillTime, stop);
 
-    // The shadow boundary retargets key events to the host <div>, so a host
-    // page's hotkey handler (which skips inputs and textareas) would fire on
-    // every letter typed into the note. Keep typing inside the widget.
-    for (const el of [panel, pill]) {
-      for (const type of ['keydown', 'keyup', 'keypress']) {
-        el.addEventListener(type, (event) => event.stopPropagation());
-      }
-    }
+    keepKeysInside(panel);
+    keepKeysInside(pill);
 
     root.append(panel, pill);
     this.elements = {

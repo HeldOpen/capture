@@ -230,15 +230,14 @@ export function startAnnotation(
       }
       lifecycle = 'suspended';
       detachPageListeners();
-      ui.toolbarHost.remove();
-      ui.overlayHost.remove();
+      ui.suspend();
     },
     resume() {
       if (lifecycle !== 'suspended') {
         return;
       }
       lifecycle = 'active';
-      document.body.append(ui.overlayHost, ui.toolbarHost);
+      ui.resume();
       attachPageListeners();
       render();
       ui.focusToolbar();

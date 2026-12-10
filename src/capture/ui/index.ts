@@ -1,6 +1,7 @@
 import { createWidgetHost } from '../../shared/ui/host';
 import { keepKeysInside } from '../../shared/ui/keys';
 import { BLOCK_ATTR, ROOT_ATTR } from '../../shared/attrs';
+import { mountOnTop } from '../../shared/top-layer';
 import type { Strings } from '../strings';
 import css from './styles.css?inline';
 import type { WidgetPosition } from '../../types';
@@ -31,6 +32,7 @@ const formatElapsedTime = (elapsedMs: number) => {
 export class CaptureUi {
   readonly host: HTMLElement;
   private mounted = false;
+  private releaseTopLayer: (() => void) | null = null;
   // Unmount detaches the host while preserving its shadow tree for remounts.
   private built = false;
   private hasRepro = false;
@@ -74,7 +76,7 @@ export class CaptureUi {
     this.mounted = true;
     if (this.built) {
       // Remount after unmount(): the shadow tree is intact, only the host was detached.
-      document.body.append(this.host);
+      this.releaseTopLayer = mountOnTop(this.host);
       this.setView('closed');
       return;
     }
@@ -173,7 +175,7 @@ export class CaptureUi {
       pillTime,
       stop,
     };
-    document.body.append(this.host);
+    this.releaseTopLayer = mountOnTop(this.host);
     this.setView('closed');
   }
 
@@ -184,6 +186,7 @@ export class CaptureUi {
     this.mounted = false;
     this.returnFocus = null;
     this.view = 'closed';
+    this.releaseTopLayer?.();
     this.host.remove();
   }
 

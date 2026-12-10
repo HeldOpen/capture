@@ -4,6 +4,7 @@ import type { WidgetMode, WidgetPosition, WidgetState } from '../types';
 import css from './launcher.css?inline';
 import { launcherStrings } from './launcher.strings';
 import { createRing } from './ring';
+import { mountOnTop } from './top-layer';
 import { keepKeysInside } from './ui/keys';
 
 /** Height of one menu item; one more of it covers the menu's padding, offset and shadow. */
@@ -26,6 +27,7 @@ export class WidgetLauncher {
   };
   /** Inline in the host page rather than floating in a corner. */
   readonly embedded: boolean;
+  private releaseTopLayer: (() => void) | null = null;
   private widgetOpen = false;
   private menuOpen = false;
 
@@ -103,7 +105,11 @@ export class WidgetLauncher {
     group.append(this.trigger);
     keepKeysInside(group);
     root.append(group);
-    (container ?? document.body).append(this.host);
+    if (container) {
+      container.append(this.host);
+    } else {
+      this.releaseTopLayer = mountOnTop(this.host);
+    }
     this.render();
   }
 
@@ -123,6 +129,7 @@ export class WidgetLauncher {
 
   destroy(): void {
     document.removeEventListener('pointerdown', this.closeOnOutsidePress);
+    this.releaseTopLayer?.();
     this.host.remove();
   }
 

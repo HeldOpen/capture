@@ -66,6 +66,30 @@ describe('domContext', () => {
   });
 });
 
+describe('domContext of an image', () => {
+  const imageOuter = (markup: string) => {
+    document.body.innerHTML = markup;
+    return domContext($('img')).outer;
+  };
+  it('names the file the alt text describes, without its query or fragment', () => {
+    const outer = imageOuter(
+      '<dialog><img alt="Camp stove" src="/uploads/stove-full.jpg?sig=secret#x"></dialog>',
+    );
+    expect(outer).toContain(`alt="Camp stove"`);
+    expect(outer).toContain(`src="${location.origin}/uploads/stove-full.jpg"`);
+    expect(outer).not.toContain('secret');
+  });
+  it('prefers the file the browser actually chose from a srcset', () => {
+    document.body.innerHTML = '<img alt="Tent" src="/small.jpg" srcset="/large.jpg 2x">';
+    const image = $('img') as HTMLImageElement;
+    Object.defineProperty(image, 'currentSrc', { value: `${location.origin}/large.jpg` });
+    expect(domContext(image).outer).toContain('/large.jpg"');
+  });
+  it('leaves an inline data: image out, so a pin never carries pixels', () => {
+    expect(imageOuter('<img alt="Dot" src="data:image/gif;base64,R0lGOD">')).not.toContain('data:');
+  });
+});
+
 describe('guards', () => {
   it('knows blocked areas and fields', () => {
     expect(isBlocked($('#inside'))).toBe(true);

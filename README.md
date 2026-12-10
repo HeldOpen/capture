@@ -51,10 +51,7 @@ Choose the features you need:
 init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['capture'] });
 init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['annotation'] });
 init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['capture', 'annotation'] });
-init({ siteKey: 'hoc_YOUR_SITE_KEY', features: ['chat'] });
 ```
-
-See [Live chat](#live-chat) for the chat feature.
 
 Annotation-only installations load no capture recorder and collect no replay,
 console log, or network diagnostics. With both features, one launcher selects
@@ -129,7 +126,7 @@ loads:
 </script>
 ```
 
-The loader fetches feature code after identification, or at once with `chat`. For annotation-only,
+The loader fetches feature code after identification. For annotation-only,
 use `data-features="annotation"`; for capture-only, omit `data-features` or
 set it to `capture`. Use `data-mode="annotation"` to start in annotation mode,
 and `data-launcher="false"` to use your own controls.
@@ -164,51 +161,19 @@ and subscriptions become available when the loader runs. Mutation calls are
 replayed in order after loading. `destroy()` and `identify(null)` discard
 pending calls, so logging out during loading cannot restore the old person.
 
-## Live chat
+## Live chat moved
 
-Chat is opt-in and must also be enabled for the capture site in Held Open. It
-needs no `identify()`: anyone on the page can chat. Calling `identify()` fills
-in the visitor's name and email; `identify(null)` or another email removes that
-person's chat from the browser.
+Live chat is no longer part of this package: it is `@heldopen/chat`, which
+loads without any capture or annotation code. `features: ['chat']` (or
+`data-features="chat"`, or `data-chat-launcher`) is an error that names the new
+package, so an old snippet fails loudly instead of showing nothing.
 
-Chat alone, with its own chat bubble and no feedback UI:
-
-```html
-<script
-  src="https://app.heldopen.com/capture.js"
-  data-site="hoc_YOUR_SITE_KEY"
-  data-features="chat"
-  async
-></script>
-```
-
-Feedback plus chat. "Chat" is an entry in the launcher menu; add
-`data-chat-launcher="bubble"` (`chat: { launcher: 'bubble' }`) for a separate
-chat button beside the feedback button. Until the visitor is identified only
-chat is offered, as its own bubble.
-
-```html
-<script
-  src="https://app.heldopen.com/capture.js"
-  data-site="hoc_YOUR_SITE_KEY"
-  data-features="capture,chat"
-  data-chat-launcher="bubble"
-  async
-></script>
-```
-
-When nobody is available, the panel offers to leave a message, sent as an
-ordinary report and answered by email.
-
-A content security policy must permit `https://app.heldopen.com` in
-`connect-src`. To survive reloads, the browser's `localStorage` keeps, under
-`ho-chat:<siteKey>`: the chat's access token and id, the identified person's
-email, messages not yet delivered, how far the visitor has read and, until the
-chat is confirmed, the first message with the name, email and page URL sent
-with it. The transcript is not stored. It is cleared when the chat ends or on
-`identify(null)`. Call that when someone logs out, also if logging out reloads
-the page (in React, change `user` to `null` without unmounting the provider);
-otherwise the data stays in the browser, though nobody else is shown it.
+To migrate from `@heldopen/capture` 0.4.0, which had chat inside, remove
+`chat` from `features` and add a second snippet for `@heldopen/chat`. Each
+widget has its own launcher, so give them different corners with
+`data-position`, for example `bottom-left` for feedback and `bottom-right` for
+chat. Chat conversations that visitors already have in their browser carry
+over unchanged.
 
 ## Launcher and theming
 
@@ -255,7 +220,7 @@ Also available: `--ho-bg`, `--ho-surface`, `--ho-fg`, `--ho-muted`, `--ho-line`,
 `--ho-shadow`, `--ho-font`, `--ho-launcher-size`, and `--ho-ring-in-ease`, `--ho-ring-out-ease`,
 `--ho-ring-press-ease`. For anything beyond that, style the exposed shadow parts,
 for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `ring`, `label` (embedded only),
-`menu`, `menu-item`, `panel`, `toolbar`, `chat-launcher`, `chat-icon`. To use your own trigger instead, pass
+`menu`, `menu-item`, `panel`, `toolbar`. To use your own trigger instead, pass
 `launcher: false` and call `open()`.
 
 ## Configuration
@@ -264,8 +229,8 @@ for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `rin
 | -------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
 | `siteKey`                  | Public capture-site key                                                     | Required                                 |
 | `baseUrl`                  | Held Open origin; set only for a vanity URL (or local development)          | `https://app.heldopen.com`               |
-| `features`                 | Enabled modes: any of `capture`, `annotation`, `chat`                       | `['capture']`                            |
-| `initialMode`              | Initially selected mode; must be enabled                                    | Capture, else annotation, else chat      |
+| `features`                 | Enabled modes: any of `capture`, `annotation`                               | `['capture']`                            |
+| `initialMode`              | Initially selected mode; must be enabled                                    | Capture, else annotation                 |
 | `position`                 | `bottom-left` or `bottom-right`                                             | `bottom-left`                            |
 | `launcher`                 | Show the shared floating launcher                                           | `true`                                   |
 | `launcherContainer`        | Selector or element to render the launcher inline instead of floating       | none (floating)                          |
@@ -273,7 +238,6 @@ for example `[data-ho-widget-root]::part(ring) { ... }`. Parts: `launcher`, `rin
 | `annotation.hotkey`        | Toggle annotation mode; `false` disables it                                 | `Alt+Shift+A`                            |
 | `annotation.keepHashRoute` | Retain a hash-router route in pin URLs                                      | `false`                                  |
 | `annotation.warnOnLeave`   | Warn before leaving with unsent pins                                        | `true`                                   |
-| `chat.launcher`            | `menu` or `bubble`: where chat sits beside the other features               | `menu`                                   |
 
 An empty feature list is invalid. Neither a shortcut nor a URL parameter
 can enable a feature that was not configured.
@@ -373,7 +337,6 @@ see [AGENTS.md](AGENTS.md) for the review criteria.
 - `src/types.ts` defines the public widget contract.
 - `src/capture/` owns reports, recording, and capture UI.
 - `src/annotation/` owns pins, reviews, and annotation UI.
-- `src/chat/` owns live chat.
 - `src/shared/` holds privacy utilities, transport, diagnostics, and shared UI.
 - `src/adapters/react/` connects the widget to React.
 

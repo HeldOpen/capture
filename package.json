@@ -1,6 +1,6 @@
 {
   "name": "@heldopen/capture",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "In-page feedback capture with session replay for Held Open.",
   "license": "MIT",
   "homepage": "https://github.com/HeldOpen/capture#readme",
@@ -17,8 +17,7 @@
   "files": [
     "dist",
     "dist-script/capture.js",
-    "dist-script/assets",
-    "proto"
+    "dist-script/assets"
   ],
   "exports": {
     ".": {
@@ -35,7 +34,6 @@
     "build:playground": "vite build --config playground/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit --emitDeclarationOnly false",
     "test": "vitest run",
-    "gen": "buf generate",
     "build:lib": "vite build && tsc -p tsconfig.build.json",
     "build:script": "vite build -c vite.script.config.ts && vite build -c vite.loader.config.ts",
     "build": "pnpm build:lib && pnpm build:script",
@@ -45,9 +43,6 @@
     "check": "pnpm typecheck && pnpm check:readability && pnpm test"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "^2.17.0",
-    "@connectrpc/connect": "^2.3.2",
-    "@connectrpc/connect-web": "^2.3.2",
     "@rrweb/record": "^2.1.7",
     "@rrweb/rrweb-plugin-console-record": "^2.1.7",
     "modern-screenshot": "^4.7.0"
@@ -62,8 +57,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@bufbuild/buf": "1.76.0",
-    "@bufbuild/protoc-gen-es": "^2.17.0",
     "@rrweb/types": "^2.1.7",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",

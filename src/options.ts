@@ -1,6 +1,6 @@
 import { DEFAULT_HOTKEY } from './shared/hotkey';
-import { isChatLauncher, isWidgetMode, WIDGET_MODES } from './shared/modes';
-import type { ChatLauncher, WidgetMode, WidgetOptions, WidgetPosition } from './types';
+import { CHAT_MOVED_MESSAGE, isWidgetMode, WIDGET_MODES } from './shared/modes';
+import type { WidgetMode, WidgetOptions, WidgetPosition } from './types';
 
 export type ResolvedWidgetOptions = {
   baseUrl: string;
@@ -16,7 +16,6 @@ export type ResolvedWidgetOptions = {
     keepHashRoute: boolean;
     warnOnLeave: boolean;
   };
-  chat: { launcher: ChatLauncher };
 };
 
 export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOptions {
@@ -38,9 +37,12 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
     throw new Error('init(): baseUrl must be an absolute http(s) URL.');
   }
   const features = input.features ?? ['capture'];
+  if (Array.isArray(features) && (features as unknown[]).includes('chat')) {
+    throw new Error(`init(): ${CHAT_MOVED_MESSAGE}.`);
+  }
   if (!Array.isArray(features) || features.length === 0 || !features.every(isWidgetMode)) {
     throw new Error(
-      'init(): features must be a non-empty array containing capture, annotation and/or chat.',
+      'init(): features must be a non-empty array containing capture and/or annotation.',
     );
   }
   const modes = [...new Set(features)] as WidgetMode[];
@@ -62,15 +64,7 @@ export function resolveWidgetOptions(input: WidgetOptions): ResolvedWidgetOption
       keepHashRoute: input.annotation?.keepHashRoute === true,
       warnOnLeave: input.annotation?.warnOnLeave !== false,
     },
-    chat: { launcher: modes.includes('chat') ? resolveChatLauncher(input.chat?.launcher) : 'menu' },
   };
-}
-
-function resolveChatLauncher(value: unknown = 'menu'): ChatLauncher {
-  if (!isChatLauncher(value)) {
-    throw new Error("init(): chat.launcher must be 'menu' or 'bubble'.");
-  }
-  return value;
 }
 
 function resolveLauncherContainer(value: unknown): string | HTMLElement | null {

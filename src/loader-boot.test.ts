@@ -462,107 +462,19 @@ describe('script URL overrides', () => {
   });
 });
 
-describe('chat in the script snippet', () => {
-  const start = async (attrs: Record<string, string>) => {
-    addScript({ 'data-site': 'site', ...attrs });
-    const core = fakeCore();
-    const importer = vi.fn(async () => core);
-    boot({ window, document }, ENTRY, importer);
-    await flush();
-    return { core, importer };
-  };
-
-  it('imports and initializes the core without identification', async () => {
-    const { core, importer } = await start({ 'data-features': 'chat' });
-    expect(importer).toHaveBeenCalledOnce();
-    expect(core.init).toHaveBeenCalledWith(expect.objectContaining({ features: ['chat'] }));
-  });
-
-  it('still waits for identification for capture alone', async () => {
-    const { importer } = await start({ 'data-features': 'capture' });
-    expect(importer).not.toHaveBeenCalled();
-  });
-
-  it('passes the chat launcher style on', async () => {
-    const { core } = await start({
-      'data-features': 'capture,chat',
-      'data-chat-launcher': 'bubble',
-    });
-    expect(core.init).toHaveBeenCalledWith(
-      expect.objectContaining({ chat: { launcher: 'bubble' } }),
-    );
-  });
-
-  it('refuses an unknown launcher style', async () => {
+describe('chat, which moved to @heldopen/chat', () => {
+  it.each([
+    ['data-features', 'chat'],
+    ['data-features', 'capture,chat'],
+    ['data-chat-launcher', 'bubble'],
+  ])('warns and boots nothing for %s="%s"', async (name, value) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { importer } = await start({ 'data-features': 'chat', 'data-chat-launcher': 'tab' });
-    expect(importer).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('data-chat-launcher'));
-    expect(api()).toBeUndefined();
-  });
-
-  it('ignores the launcher style without chat', async () => {
-    const { importer } = await start({ 'data-chat-launcher': 'tab' });
-    expect(api()).toBeDefined();
-    expect(importer).not.toHaveBeenCalled();
-  });
-
-  it('tells the core about a logout', async () => {
-    const { core } = await start({ 'data-features': 'chat' });
-    api().identify(null);
-    expect(core.identify).toHaveBeenCalledWith(null);
-  });
-
-  it('does not start a core destroyed while it was loading', async () => {
-    addScript({ 'data-site': 'site', 'data-features': 'chat' });
-    const core = fakeCore();
-    boot({ window, document }, ENTRY, async () => core);
-    api().destroy();
-    await flush();
-    expect(core.init).not.toHaveBeenCalled();
-  });
-
-  it('keeps a logout made while the core was still loading', async () => {
-    addScript({ 'data-site': 'site', 'data-features': 'chat' });
-    const core = fakeCore();
-    boot({ window, document }, ENTRY, async () => core);
-    api().identify(null);
-    await flush();
-    expect(core.identify).toHaveBeenCalledWith(null);
-  });
-});
-
-describe('a core that failed to load for an anonymous chat visitor', () => {
-  const start = (failures: number) => {
-    vi.useFakeTimers();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    addScript({ 'data-site': 'site', 'data-features': 'chat' });
-    const core = fakeCore();
-    const importer = vi.fn(async () => core);
-    for (let i = 0; i < failures; i++) {
-      importer.mockRejectedValueOnce(new Error('offline'));
-    }
+    addScript({ 'data-site': 'site', [name]: value });
+    const importer = vi.fn(async () => fakeCore());
     boot({ window, document }, ENTRY, importer);
-    return { core, importer };
-  };
-  afterEach(() => {
-    api().destroy();
-    vi.useRealTimers();
-  });
-
-  it('is loaded again a little later', async () => {
-    const { core, importer } = start(2);
-    await vi.advanceTimersByTimeAsync(12_000);
-    expect(importer).toHaveBeenCalledTimes(3);
-    expect(core.init).toHaveBeenCalledOnce();
-  });
-
-  it('stops retrying by itself, until the browser is back online', async () => {
-    const { core, importer } = start(4);
-    await vi.advanceTimersByTimeAsync(600_000);
-    expect(importer).toHaveBeenCalledTimes(4);
-    window.dispatchEvent(new Event('online'));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(core.init).toHaveBeenCalledOnce();
+    await flush();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('@heldopen/chat'));
+    expect(importer).not.toHaveBeenCalled();
+    expect(api()).toBeUndefined();
   });
 });

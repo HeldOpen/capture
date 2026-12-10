@@ -15,8 +15,6 @@ export { blockProps, maskProps } from '../../index';
 export type {
   AnnotationOptions,
   CaptureOptions,
-  ChatLauncher,
-  ChatOptions,
   WidgetMode,
   WidgetOptions,
   WidgetPosition,
@@ -29,8 +27,7 @@ export type WidgetProviderProps = Omit<WidgetOptions, 'launcherContainer'> & {
   /** A selector, not an element: provider options are compared and re-applied as JSON. */
   launcherContainer?: string;
   /**
-   * null/undefined stops the widget and discards the previous person's data. With
-   * the chat feature, the widget instead keeps serving an anonymous visitor.
+   * null/undefined stops the widget and discards the previous person's data.
    */
   user: WidgetUser | null | undefined;
   context?: Record<string, string>;
@@ -66,7 +63,6 @@ export function WidgetProvider({
   launcherContainer,
   capture,
   annotation,
-  chat,
 }: WidgetProviderProps) {
   const isNestedProvider = useContext(WidgetContext) !== null;
   const isOwner = useRef(false);
@@ -96,7 +92,6 @@ export function WidgetProvider({
     launcherContainer,
     capture,
     annotation,
-    chat,
   });
   const contextKey = JSON.stringify(
     Object.entries(context ?? {}).sort(([leftKey], [rightKey]) =>
@@ -137,8 +132,7 @@ export function WidgetProvider({
       return;
     }
     const previous = appliedValues.current;
-    const anonymousAllowed = features?.includes('chat') === true;
-    if (!email.trim() && !anonymousAllowed) {
+    if (!email.trim()) {
       if (previous) {
         core.identify(null);
       }
@@ -152,11 +146,8 @@ export function WidgetProvider({
       core.init(JSON.parse(configurationKey) as WidgetOptions);
       hasInitializedCore.current = true;
     }
-    // Nothing to say about an anonymous visitor who never was identified.
-    if (identityChanged && email.trim()) {
+    if (identityChanged) {
       core.identify({ email, name });
-    } else if (identityChanged && previous?.email.trim()) {
-      core.identify(null);
     }
     // Both identity changes and reinitialization clear the core's host context.
     if (identityChanged || previous.contextKey !== contextKey) {

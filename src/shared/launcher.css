@@ -2,8 +2,6 @@
 
 .launcher {
   position: relative;
-  display: flex;
-  gap: 8px;
 }
 
 /* Ring motion follows brand/MOTION.md: hover or focus widens the gap by 15deg
@@ -11,9 +9,7 @@
    degrees because the circle's pathLength is 360. The path starts at the gap's
    left edge, so the dash pattern is "0, gap, arc, 0": the arc always ends at
    that edge and only its right edge moves as --gap changes. */
-button[data-role="launcher"],
-button[data-role="chat-launcher"] {
-  position: relative;
+button[data-role="launcher"] {
   --gap: 43.8;
   --arc: 316.2;
   display: grid;
@@ -26,8 +22,7 @@ button[data-role="chat-launcher"] {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
-button[data-role="launcher"] svg,
-button[data-role="chat-launcher"] svg {
+button[data-role="launcher"] svg {
   width: 60%;
   height: 60%;
   overflow: visible;
@@ -37,8 +32,7 @@ button[data-role="chat-launcher"] svg {
 :host([data-embedded]) {
   --launcher-size: var(--ho-launcher-size, 40px);
 }
-button[data-role="launcher"][data-labelled],
-button[data-role="chat-launcher"][data-labelled] {
+button[data-role="launcher"][data-labelled] {
   grid-auto-flow: column;
   gap: 8px;
   width: auto;
@@ -47,20 +41,9 @@ button[data-role="chat-launcher"][data-labelled] {
   font-weight: 600;
   white-space: nowrap;
 }
-button[data-role="launcher"][data-labelled] svg,
-button[data-role="chat-launcher"][data-labelled] svg {
+button[data-role="launcher"][data-labelled] svg {
   width: calc(var(--launcher-size) * 0.6);
   height: calc(var(--launcher-size) * 0.6);
-}
-[data-unread]::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--danger);
 }
 .ring-start {
   stop-color: var(--ring-start);
@@ -139,7 +122,6 @@ button[data-role="launcher"][data-engaged] .ring-arc {
   right: 0;
 }
 .menu button {
-  position: relative;
   border: 0;
   text-align: left;
   padding: 8px 10px;

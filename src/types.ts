@@ -1,7 +1,4 @@
-export type WidgetMode = 'capture' | 'annotation' | 'chat';
-export type ChatLauncher = 'menu' | 'bubble';
-/** `menu` lists chat in the launcher menu; `bubble` gives it its own button. */
-export type ChatOptions = { launcher?: ChatLauncher };
+export type WidgetMode = 'capture' | 'annotation';
 export type WidgetStatus = 'disabled' | 'idle' | 'recording' | 'submitting' | 'sent' | 'failed';
 export type WidgetState = Readonly<{
   mode: WidgetMode | null;
@@ -32,5 +29,4 @@ export type WidgetOptions = {
   launcherContainer?: string | HTMLElement;
   capture?: CaptureOptions;
   annotation?: AnnotationOptions;
-  chat?: ChatOptions;
 };

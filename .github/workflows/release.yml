@@ -29,10 +29,10 @@ jobs:
       - run: pnpm check:size
       - run: pnpm check:package
       - run: pnpm pack
-      - name: Publish to npm
-        run: pnpm publish --provenance --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing: npm authenticates this workflow over OIDC, so there is no token.
+      # npm is pinned because staging needs 11.15 or later, newer than Node ships.
+      - name: Stage on npm
+        run: pnpm dlx npm@12.2.3 stage publish ./*.tgz --access public
       # npm stages the publish: the version stays hidden until a maintainer approves it.
       - name: Remind to approve the staged version
         run: echo "Staged on npm. Approve it (Staged Packages tab or 'npm stage approve') before it is installable." >> "$GITHUB_STEP_SUMMARY"
